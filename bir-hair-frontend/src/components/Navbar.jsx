@@ -1,26 +1,45 @@
+
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { FiSearch, FiHeart, FiUser, FiShoppingBag, FiX, FiChevronDown, FiMenu, FiPhone, FiTruck } from 'react-icons/fi';
+import {
+  FiSearch,
+  FiHeart,
+  FiUser,
+  FiShoppingBag,
+  FiX,
+  FiChevronDown,
+  FiMenu,
+  FiPhone,
+  FiTruck,
+} from 'react-icons/fi';
+
 import { megaMenu } from '../data/content';
 import { useStore } from '../context/StoreContext';
 import { useSiteContent } from '../hooks/useStoreData';
 
-// Same fallback numbers Footer.jsx uses when the admin hasn't set
-// Website Content -> Footer -> Phone Numbers yet.
-const DEFAULT_PHONES = ['+91 9217411126', '+91 9999274990', '+91 9958871126'];
+// Main call number
+const CALL_PHONE = '+91 7428871126';
 
+// All three popup contact numbers
+const POPUP_PHONES = [
+  '+91 9217411126',
+  '+91 9958871126',
+  '+91 7428871126',
+];
+
+// Rotating messages (phone numbers are NOT rotated)
 const messages = [
-  'Free shipping on bulk orders',
   'Factory-direct pricing — no middlemen',
-  'Ships from Delhi in 24 hrs',
+  'Express shipping 3-5 days',
+  'Free Shipping on Bulk Orders',
 ];
 
 const links = [
   { to: '/', label: 'Home', end: true },
   { to: '/shop', label: 'Shop' },
   { to: '/wholesale', label: 'Wholesale' },
-  { to: '/export', label: 'Export' },
+  { to: '/dropshipping', label: 'Global Dropshipping' },
   { to: '/about', label: 'About' },
   { to: '/journal', label: 'Journal' },
   { to: '/contact', label: 'Contact' },
@@ -33,104 +52,198 @@ export default function Navbar() {
   const [megaOpen, setMegaOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [query, setQuery] = useState('');
+
   const lastY = useRef(0);
   const shopItemRef = useRef(null);
   const headerRef = useRef(null);
+
   const { cartCount, wishlist, user } = useStore();
-  const { siteContent: sc } = useSiteContent();
+  const { siteContent } = useSiteContent();
+  const additionalPage = siteContent?.additionalBusinessPage || {};
+  const additionalSlug = String(additionalPage.routeSlug || '').trim().toLowerCase();
+  const reservedPaths = new Set([
+    ...links.map((link) => link.to.replace(/^\//, '')),
+    'login', 'reset-password', 'account', 'cart', 'checkout', 'order-confirmation',
+    'wishlist', 'search', 'factory', 'faq', 'policy',
+  ]);
+  const canShowAdditionalPage = additionalPage.enabled
+    && Boolean(additionalPage.title?.trim())
+    && Boolean(additionalPage.introduction?.trim() || additionalPage.sections?.length)
+    && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(additionalSlug)
+    && !reservedPaths.has(additionalSlug);
+  const navLinks = canShowAdditionalPage
+    ? [...links.slice(0, 4), { to: `/${additionalSlug}`, label: additionalPage.title }, ...links.slice(4)]
+    : links;
   const navigate = useNavigate();
 
-  const phones = sc?.footer?.phones?.length ? sc.footer.phones : DEFAULT_PHONES;
-
+  // Publish navbar height
   useEffect(() => {
     function publishHeight() {
-      const h = hidden ? 0 : (headerRef.current?.offsetHeight || 0);
-      document.documentElement.style.setProperty('--navbar-h', `${h}px`);
+      const h = hidden
+        ? 0
+        : headerRef.current?.offsetHeight || 0;
+
+      document.documentElement.style.setProperty(
+        '--navbar-h',
+        `${h}px`
+      );
     }
+
     publishHeight();
+
     window.addEventListener('resize', publishHeight);
-    return () => window.removeEventListener('resize', publishHeight);
+
+    return () => {
+      window.removeEventListener('resize', publishHeight);
+    };
   }, [hidden, scrolled]);
 
+  // Close mega menu on outside click and Escape
   useEffect(() => {
     function onDocClick(e) {
-      if (shopItemRef.current && !shopItemRef.current.contains(e.target)) {
+      if (
+        shopItemRef.current &&
+        !shopItemRef.current.contains(e.target)
+      ) {
         setMegaOpen(false);
       }
     }
+
     function onKey(e) {
-      if (e.key === 'Escape') setMegaOpen(false);
+      if (e.key === 'Escape') {
+        setMegaOpen(false);
+        setDrawerOpen(false);
+      }
     }
+
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
+
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
   }, []);
 
+  // Rotate only promotional messages
   useEffect(() => {
-    const t = setInterval(() => setMsgIndex((i) => (i + 1) % messages.length), 3400);
-    return () => clearInterval(t);
+    const timer = setInterval(() => {
+      setMsgIndex((i) => (i + 1) % messages.length);
+    }, 4000);
+
+    return () => clearInterval(timer);
   }, []);
 
+  // Scroll behavior
   useEffect(() => {
     function onScroll() {
       const y = window.scrollY;
+
       setScrolled(y > 24);
       setHidden(y > lastY.current && y > 220);
+
       lastY.current = y;
     }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+
+    window.addEventListener('scroll', onScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
+  // Search
   function submitSearch(e) {
     e.preventDefault();
+
     if (query.trim()) {
       navigate(`/search?q=${encodeURIComponent(query.trim())}`);
       setQuery('');
     }
   }
 
+  function closeDrawer() {
+    setDrawerOpen(false);
+  }
+
   return (
-    <header ref={headerRef} className={`nav-wrap ${hidden ? 'nav-hidden' : ''}`}>
-      {/* Row 1 — thin announcement strip */}
+    <header
+      ref={headerRef}
+      className={`nav-wrap ${hidden ? 'nav-hidden' : ''}`}
+    >
+      {/* ANNOUNCEMENT BAR */}
       <div className="nav-announce">
         <div className="container nav-announce-inner nav-announce-split">
-          <span className="nav-announce-left">
-            <FiPhone size={16} />
-            {phones.slice(0, 2).map((phone, i) => (
-              <span key={phone}>
-                {i > 0 && <span className="nav-announce-sep" />}
-                <span>{phone}</span>
-              </span>
-            ))}
-            <span className="nav-announce-sep" />
-            <FiTruck size={16} />
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={msgIndex}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.3 }}
+
+          <div className="nav-announce-main">
+
+            {/* MAIN CALL NUMBER */}
+            <div className="nav-main-call">
+              <FiPhone size={16} />
+
+              <a
+                href={`tel:${CALL_PHONE.replace(/[^\d+]/g, '')}`}
               >
-                {messages[msgIndex]}
-              </motion.span>
-            </AnimatePresence>
-          </span>
-          <span className="nav-announce-right" style={{ paddingRight: 18 }}>
+                {CALL_PHONE}
+              </a>
+            </div>
+
+            {/* ALL THREE CONTACT NUMBERS - ALWAYS VISIBLE */}
+            <div className="nav-popup-phones">
+              <span className="nav-contact-label">
+              </span>
+
+              {POPUP_PHONES.map((phone, index) => (
+                <a
+                  key={`${phone}-${index}`}
+                  href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                  className="nav-popup-phone"
+                >
+                  {phone}
+                </a>
+              ))}
+            </div>
+
+            {/* PROMOTIONAL MESSAGES */}
+            <div className="nav-promo-message">
+              <FiTruck size={16} />
+
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={msgIndex}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {messages[msgIndex]}
+                </motion.span>
+              </AnimatePresence>
+            </div>
+
+          </div>
+
+          {/* HELP AND TRACK ORDER */}
+          <span className="nav-announce-right">
             <Link to="/faq">Help Center</Link>
+
             <span className="nav-announce-sep" />
-            <Link to="/account" style={{ marginRight: 6 }}>Track Order</Link>
+
+            <Link to="/account">
+              Track Order
+            </Link>
           </span>
+
         </div>
       </div>
 
-      {/* Row 2 — logo · search · account/wishlist/cart · menu */}
+      {/* MAIN NAVBAR */}
       <div className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
         <div className="container navbar-inner">
+
+          {/* LOGO */}
           <Link
             to="/"
             className="nav-logo"
@@ -140,7 +253,6 @@ export default function Navbar() {
               alignItems: 'center',
             }}
           >
-            {/* subtle glow behind the logo for extra shine/attractiveness */}
             <span
               aria-hidden="true"
               style={{
@@ -157,6 +269,7 @@ export default function Navbar() {
                 zIndex: 0,
               }}
             />
+
             <img
               src="/logo-full.png"
               alt="B.I.R Hair Factory India"
@@ -182,48 +295,87 @@ export default function Navbar() {
             />
           </Link>
 
-          <form className="nav-search-inline" onSubmit={submitSearch}>
+          {/* SEARCH */}
+          <form
+            className="nav-search-inline"
+            onSubmit={submitSearch}
+          >
             <input
               placeholder="Search for wigs, bundles, closures…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search products"
             />
-            <button type="submit" aria-label="Search"><FiSearch size={20} /></button>
+
+            <button type="submit" aria-label="Search">
+              <FiSearch size={20} />
+            </button>
           </form>
 
+          {/* ACCOUNT / WISHLIST / CART */}
           <div className="nav-icons">
-            <Link className="nav-action" to={user ? '/account' : '/login'}>
+
+            <Link
+              className="nav-action"
+              to={user ? '/account' : '/login'}
+            >
               <FiUser size={22} />
               <span>Account</span>
             </Link>
-            <Link className="nav-action" to="/wishlist">
+
+            <Link
+              className="nav-action"
+              to="/wishlist"
+            >
               <span className="nav-action-icon">
                 <FiHeart size={22} />
-                {wishlist.length > 0 && <span className="nav-icon-badge">{wishlist.length}</span>}
+
+                {wishlist.length > 0 && (
+                  <span className="nav-icon-badge">
+                    {wishlist.length}
+                  </span>
+                )}
               </span>
+
               <span>Wishlist</span>
             </Link>
-            <Link className="nav-action nav-cart" to="/cart">
+
+            <Link
+              className="nav-action nav-cart"
+              to="/cart"
+            >
               <span className="nav-action-icon">
                 <FiShoppingBag size={22} />
-                {cartCount > 0 && <span className="nav-icon-badge gold">{cartCount}</span>}
+
+                {cartCount > 0 && (
+                  <span className="nav-icon-badge gold">
+                    {cartCount}
+                  </span>
+                )}
               </span>
+
               <span>Cart</span>
             </Link>
+
           </div>
 
-          {/* Menu drawer trigger — now placed after Cart, at the far right */}
-          <button className="nav-burger" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
+          {/* MOBILE MENU */}
+          <button
+            className="nav-burger"
+            aria-label="Open menu"
+            onClick={() => setDrawerOpen(true)}
+          >
             <FiMenu size={24} />
           </button>
+
         </div>
 
-        {/* Row 3 — category links */}
+        {/* NAVIGATION LINKS */}
         <div className="nav-links-row">
           <div className="container">
             <ul className="nav-links">
-              {links.map((l) => (
+
+              {navLinks.map((l) =>
                 l.label === 'Shop' ? (
                   <li
                     key={l.to}
@@ -235,7 +387,9 @@ export default function Navbar() {
                     <NavLink
                       to={l.to}
                       end={l.end}
-                      className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                      className={({ isActive }) =>
+                        `nav-link ${isActive ? 'active' : ''}`
+                      }
                       onClick={(e) => {
                         e.preventDefault();
                         setMegaOpen((o) => !o);
@@ -244,24 +398,42 @@ export default function Navbar() {
                       aria-haspopup="true"
                     >
                       {l.label}
-                      <FiChevronDown size={16} className="nav-chevron" style={{ transform: megaOpen ? 'rotate(180deg)' : 'none', transition: 'transform 220ms ease', marginLeft: 4 }} />
+
+                      <FiChevronDown
+                        size={16}
+                        className="nav-chevron"
+                        style={{
+                          transform: megaOpen
+                            ? 'rotate(180deg)'
+                            : 'none',
+                          transition: 'transform 220ms ease',
+                          marginLeft: 4,
+                        }}
+                      />
                     </NavLink>
 
+                    {/* MEGA MENU */}
                     <div
                       className={`
                         absolute left-0 top-full z-40 ml-6 mt-3 w-[min(680px,90vw)]
                         rounded-2xl border border-black/5 bg-white
                         shadow-[0_25px_60px_-15px_rgba(226,36,103,0.28)]
                         transition-all duration-250 ease-out
-                        ${megaOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-2 opacity-0 pointer-events-none'}
+                        ${
+                          megaOpen
+                            ? 'visible translate-y-0 opacity-100'
+                            : 'invisible -translate-y-2 opacity-0 pointer-events-none'
+                        }
                       `}
                     >
                       <div className="grid grid-cols-2 gap-6 p-6 lg:grid-cols-4">
+
                         {megaMenu.map((col) => (
                           <div key={col.title}>
                             <h4 className="mb-3 border-b border-[#f8b4ca]/40 pb-2 text-sm font-semibold text-gray-900">
                               {col.title}
                             </h4>
+
                             <ul className="space-y-2">
                               {col.items.map((it) => (
                                 <li key={it}>
@@ -278,7 +450,9 @@ export default function Navbar() {
                             </ul>
                           </div>
                         ))}
+
                       </div>
+
                       <div className="flex justify-end rounded-b-2xl border-t border-black/5 bg-[#fff8fa] px-6 py-4">
                         <Link
                           to="/shop"
@@ -292,48 +466,120 @@ export default function Navbar() {
                   </li>
                 ) : (
                   <li key={l.to}>
-                    <NavLink to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                    <NavLink
+                      to={l.to}
+                      end={l.end}
+                      className={({ isActive }) =>
+                        `nav-link ${isActive ? 'active' : ''}`
+                      }
+                    >
                       {l.label}
                     </NavLink>
                   </li>
                 )
-              ))}
+              )}
+
             </ul>
           </div>
         </div>
       </div>
 
-      <div className={`nav-drawer-backdrop ${drawerOpen ? 'open' : ''}`} onClick={() => setDrawerOpen(false)} />
+      {/* MOBILE DRAWER BACKDROP */}
+      <div
+        className={`nav-drawer-backdrop ${drawerOpen ? 'open' : ''}`}
+        onClick={closeDrawer}
+      />
+
+      {/* MOBILE DRAWER */}
       <aside className={`nav-drawer ${drawerOpen ? 'open' : ''}`}>
+
         <div className="nav-drawer-top">
           <span className="nav-logo">
-            <img src="/logo-full.png" alt="B.I.R Hair Factory India" style={{ height: 46, width: 'auto' }} />
+            <img
+              src="/logo-full.png"
+              alt="B.I.R Hair Factory India"
+              style={{ height: 46, width: 'auto' }}
+            />
           </span>
-          <button aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="nav-drawer-close"><FiX size={22} /></button>
+
+          <button
+            aria-label="Close menu"
+            onClick={closeDrawer}
+            className="nav-drawer-close"
+          >
+            <FiX size={22} />
+          </button>
         </div>
-        <form className="nav-drawer-search" onSubmit={(e) => { submitSearch(e); setDrawerOpen(false); }}>
+
+        {/* MOBILE SEARCH */}
+        <form
+          className="nav-drawer-search"
+          onSubmit={(e) => {
+            submitSearch(e);
+            closeDrawer();
+          }}
+        >
           <FiSearch size={18} />
-          <input placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
+
+          <input
+            placeholder="Search…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </form>
+
+        {/* MOBILE NAVIGATION */}
         <ul className="nav-drawer-links">
-          {links.map((l) => (
+          {navLinks.map((l) => (
             <li key={l.to}>
-              <NavLink to={l.to} end={l.end} onClick={() => setDrawerOpen(false)}>{l.label}</NavLink>
+              <NavLink
+                to={l.to}
+                end={l.end}
+                onClick={closeDrawer}
+              >
+                {l.label}
+              </NavLink>
             </li>
           ))}
         </ul>
+
+        {/* MOBILE CATEGORIES */}
         <div className="nav-drawer-cats">
           {megaMenu.map((col) => (
             <details key={col.title}>
               <summary>{col.title}</summary>
+
               <ul>
                 {col.items.map((it) => (
-                  <li key={it}><Link to="/shop" onClick={() => setDrawerOpen(false)}>{it}</Link></li>
+                  <li key={it}>
+                    <Link
+                      to="/shop"
+                      onClick={closeDrawer}
+                    >
+                      {it}
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </details>
           ))}
         </div>
+
+        {/* MOBILE CONTACT NUMBERS */}
+        <div className="nav-drawer-contact">
+          <strong>Contact Us</strong>
+
+          {POPUP_PHONES.map((phone, index) => (
+            <a
+              key={`${phone}-${index}`}
+              href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+            >
+              <FiPhone size={15} />
+              {phone}
+            </a>
+          ))}
+        </div>
+
       </aside>
     </header>
   );

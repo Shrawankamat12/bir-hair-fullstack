@@ -5,6 +5,7 @@ import { BlockSkeleton, LineSkeleton } from '../components/Skeletons';
 import { ErrorState } from '../components/StateBlocks';
 import { useBlog, useBlogs } from '../hooks/useStoreData';
 import NewsletterForm from '../components/NewsletterForm';
+import { createWhatsAppShareLink } from '../lib/whatsapp';
 
 export default function BlogDetail() {
   const { id } = useParams();
@@ -40,6 +41,14 @@ export default function BlogDetail() {
       <div className="section">
         <div className="container">
           <PhotoBlock tone="gold" ratio="21/9" rounded={22} label={post.cat} className="policy-content" src={post.img} alt={post.title} />
+          <p className="policy-content" style={{ marginTop: 16 }}>
+            <a className="btn btn-outline on-light btn-sm" href={createWhatsAppShareLink(post.title, window.location.href)} target="_blank" rel="noopener noreferrer">Share article on WhatsApp</a>
+          </p>
+          {/^https:\/\//i.test(post.externalUrl || '') && (
+            <p className="policy-content" style={{ marginTop: 20 }}>
+              <a className="btn btn-gold" href={post.externalUrl} target="_blank" rel="noopener noreferrer">Read the full article ↗</a>
+            </p>
+          )}
           <div className="policy-content" style={{ marginTop: 30 }}>
             {post.content ? (
               post.content.split('\n\n').map((para, i) => <p key={i}>{para}</p>)

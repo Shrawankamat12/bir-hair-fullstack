@@ -122,8 +122,8 @@ export default function OrderDetails() {
                       </td>
                       <td className="px-3.5 py-2.5"><code className="text-xs">{it.sku}</code></td>
                       <td className="px-3.5 py-2.5">{it.quantity}</td>
-                      <td className="px-3.5 py-2.5">{formatCurrency(it.finalPrice ?? it.unitPrice)}</td>
-                      <td className="px-3.5 py-2.5 font-semibold">{formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity)}</td>
+                      <td className="px-3.5 py-2.5">{formatCurrency(it.finalPrice ?? it.unitPrice, pricing.currency || 'INR')}</td>
+                      <td className="px-3.5 py-2.5 font-semibold">{formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity, pricing.currency || 'INR')}</td>
                     </tr>
                   ))}
                   {items.length === 0 && <tr><td colSpan={5} className="text-center py-6 text-ink-faint">No line items</td></tr>}
@@ -132,13 +132,13 @@ export default function OrderDetails() {
             </div>
             <div className="flex justify-end px-4 py-3 border-t border-border-soft">
               <div className="text-right text-[13.5px] w-56">
-                <div className="flex justify-between py-1"><span className="text-ink-faint">Subtotal</span><span>{formatCurrency(pricing.subtotal)}</span></div>
-                <div className="flex justify-between py-1"><span className="text-ink-faint">Shipping</span><span>{formatCurrency(pricing.shippingCharge ?? 0)}</span></div>
-                <div className="flex justify-between py-1"><span className="text-ink-faint">Discount</span><span>-{formatCurrency((pricing.productDiscount ?? 0) + (pricing.couponDiscount ?? 0))}</span></div>
+                <div className="flex justify-between py-1"><span className="text-ink-faint">Subtotal</span><span>{formatCurrency(pricing.subtotal, pricing.currency || 'INR')}</span></div>
+                <div className="flex justify-between py-1"><span className="text-ink-faint">Shipping</span><span>{formatCurrency(pricing.shippingCharge ?? 0, pricing.currency || 'INR')}</span></div>
+                <div className="flex justify-between py-1"><span className="text-ink-faint">Discount</span><span>-{formatCurrency((pricing.productDiscount ?? 0) + (pricing.couponDiscount ?? 0), pricing.currency || 'INR')}</span></div>
                 {pricing.tax > 0 && (
-                  <div className="flex justify-between py-1"><span className="text-ink-faint">Tax</span><span>{formatCurrency(pricing.tax)}</span></div>
+                  <div className="flex justify-between py-1"><span className="text-ink-faint">Tax</span><span>{formatCurrency(pricing.tax, pricing.currency || 'INR')}</span></div>
                 )}
-                <div className="flex justify-between py-2 border-t border-border-soft mt-1 font-bold text-ink"><span>Total</span><span>{formatCurrency(pricing.grandTotal)}</span></div>
+                <div className="flex justify-between py-2 border-t border-border-soft mt-1 font-bold text-ink"><span>Total</span><span>{formatCurrency(pricing.grandTotal, pricing.currency || 'INR')}</span></div>
               </div>
             </div>
           </Card>
@@ -189,8 +189,12 @@ export default function OrderDetails() {
           </Card>
           <Card title="Payment">
             <div className="flex flex-col gap-2 text-[13px]">
-              <Row k="Method" v={order.payment?.method === 'online' ? 'Bluevine Payment Link' : order.payment?.method || '—'} />
+              <Row k="Method" v={order.payment?.method === 'paypal' ? 'PayPal' : order.payment?.method === 'hold_llc' ? 'Hold LLC' : order.payment?.method === 'online' ? 'Legacy Payment Link' : order.payment?.method || '—'} />
               <Row k="Status" v={<StatusBadge status={order.payment?.status || 'pending'} />} />
+              {order.payment?.payableAmount != null && <Row k="Amount due" v={formatCurrency(order.payment.payableAmount, order.payment.currency || pricing.currency || 'INR')} />}
+              {order.payment?.feeAmount > 0 && <Row k="PayPal fee" v={formatCurrency(order.payment.feeAmount, order.payment.currency || pricing.currency || 'USD')} />}
+              {order.payment?.paymentReference && <Row k="Customer reference" v={order.payment.paymentReference} />}
+              {order.payment?.status === 'awaiting_verification' && <p className="text-xs text-amber-700">Verify the transaction directly with the payment provider before marking this order as paid.</p>}
               {order.payment?.paidAt && <Row k="Paid At" v={formatDateTime(order.payment.paidAt)} />}
             </div>
             {order.payment?.status !== 'paid' && (

@@ -31,7 +31,8 @@ const DEFAULT_COLUMNS = [
     links: [
       { label: 'About Us', url: '/about' },
       { label: 'Factory & Manufacturing', url: '/factory' },
-      { label: 'Export / Wholesale', url: '/wholesale' },
+      { label: 'Wholesale', url: '/wholesale' },
+      { label: 'Global Dropshipping', url: '/dropshipping' },
       { label: 'Journal', url: '/journal' },
       { label: 'Contact', url: '/contact' },
     ],

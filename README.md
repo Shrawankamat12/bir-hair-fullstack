@@ -15,8 +15,10 @@ bir-hair-fullstack/
 ```bash
 cd bir-hair-backend
 npm install
-cp .env.example .env      # MONGO_URI, JWT_SECRET set karo
-npm run seed                # categories + admin user create karta hai (admin@birhair.com / Admin@123)
+```
+Copy `.env.example` to `.env` and set `MONGODB_URI` and `JWT_SECRET`.
+```bash
+npm run seed                # Only for a disposable/empty development database; it resets catalog content
 npm run dev                 # http://localhost:5000
 ```
 
@@ -34,10 +36,9 @@ cd bir-hair-frontend
 npm install
 npm run dev                 # usually http://localhost:5173
 ```
-Abhi ye frontend static `src/data/products.js` use karta hai. Isko dynamic banane ke liye
-`bir-hair-backend/README.md` me diye gaye endpoints (`/api/v1/products`, `/api/v1/categories`,
-`/api/v1/blogs`, `/api/v1/testimonials`, `/api/v1/faqs`, `/api/v1/banners`, `/api/v1/coupons/apply`,
-`/api/v1/orders`, `/api/v1/cart`, `/api/v1/wishlist`) se fetch/axios calls se replace karo.
+Storefront categories, products, blog posts, site content, checkout and orders are connected to the backend APIs described in `bir-hair-backend/README.md`.
+
+The storefront and Admin now use the backend CMS and payment APIs. Before enabling USD checkout, an administrator must enter a verified catalog-to-checkout conversion rate in Admin → Settings; the app deliberately blocks checkout instead of estimating one. Admin-managed videos upload through `/api/v1/admin/media/video` and require Cloudinary credentials for persistent production storage (otherwise local files are served from backend uploads).
 
 ## Detailed docs
 - `bir-hair-backend/README.md` — sabhi models aur API routes ki full list

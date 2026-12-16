@@ -3,6 +3,7 @@ const AppError = require('../utils/AppError');
 const { orderRepository, productRepository, inventoryLogRepository } = require('../repositories');
 const generateOrderNumber = require('../utils/generateOrderNumber');
 const settingService = require('./setting.service');
+const paymentService = require('./payment.service');
 const couponService = require('./coupon.service');
 
 // Order statuses that mean "the stock is really gone" vs statuses that
@@ -105,9 +106,29 @@ class OrderService extends BaseService {
     } = payload;
 
     if (!items?.length) throw new AppError('Order must contain at least one item', 400);
+    const settings = await settingService.get();
+    const paymentOptions = await paymentService.getOptions();
+    if (!paymentOptions.currencyConfigured) {
+      throw new AppError(paymentOptions.configurationMessage, 400);
+    }
+
+    const method = paymentMethod || payload.payment?.method || 'online';
+    let paymentConfig = null;
+    if (method === 'cod') {
+      if (!paymentOptions.codEnabled) throw new AppError('Cash on Delivery is not currently available.', 400);
+    } else if (method === 'online') {
+      const link = await paymentService.getPaymentLink();
+      if (!link) throw new AppError('Online payment is not currently configured.', 400);
+      paymentConfig = { link, feePercent: 0 };
+    } else {
+      paymentConfig = await paymentService.getConfiguredMethod(method);
+    }
+    const currency = paymentOptions.currency;
+    const conversionRate = paymentOptions.conversionRate;
+    const convert = (amount) => Math.round((Number(amount) * conversionRate + Number.EPSILON) * 100) / 100;
 
     // Compute per-item pricing (finalPrice = unitPrice - discount, total = finalPrice * quantity)
-    const processedItems = items.map((i) => {
+    const catalogItems = items.map((i) => {
       const unitPrice = i.unitPrice ?? i.price ?? 0;
       const discount = i.discount ?? 0;
       const quantity = i.quantity ?? i.qty ?? 1;
@@ -123,28 +144,45 @@ class OrderService extends BaseService {
     });
 
     // Stock must be available BEFORE we touch the DB for real.
-    await this._assertStockAvailable(processedItems);
+    await this._assertStockAvailable(catalogItems);
 
-    const subtotal = processedItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-    const productDiscount = processedItems.reduce((sum, i) => sum + i.discount * i.quantity, 0);
-    const netSubtotal = subtotal - productDiscount;
+    const catalogSubtotal = catalogItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+    const catalogProductDiscount = catalogItems.reduce((sum, i) => sum + i.discount * i.quantity, 0);
+    const catalogNetSubtotal = catalogSubtotal - catalogProductDiscount;
 
     // Coupon: re-validate server-side against the real subtotal (never trust
     // a client-supplied discount amount) and only NOW consume a usage slot —
     // a coupon typed into the cart and abandoned must not burn its limit.
     let couponDiscount = 0;
     if (couponCode) {
-      const redeemed = await couponService.redeem(couponCode, netSubtotal, user);
+      const redeemed = await couponService.redeem(couponCode, catalogNetSubtotal, user);
       couponDiscount = redeemed.discount;
     }
 
     // Shipping + tax: read live from admin-configured Settings, not hardcoded numbers.
-    const settings = await settingService.get();
-    const taxableAmount = Math.max(0, netSubtotal - couponDiscount);
-    const shippingCharge = await this._computeShipping(shippingMethod, taxableAmount, settings);
-    const tax = Math.round((taxableAmount * (settings.taxRate || 0)) / 100);
-
-    const grandTotal = taxableAmount + shippingCharge + tax;
+    const catalogTaxableAmount = Math.max(0, catalogNetSubtotal - couponDiscount);
+    const subtotal = convert(catalogSubtotal);
+    const productDiscount = convert(catalogProductDiscount);
+    const convertedCouponDiscount = convert(couponDiscount);
+    const taxableAmount = Math.max(0, convert(catalogTaxableAmount));
+    const shippingCharge = convert(await this._computeShipping(shippingMethod, catalogTaxableAmount, settings));
+    const tax = Math.round((taxableAmount * (settings.taxRate || 0) / 100 + Number.EPSILON) * 100) / 100;
+    const grandTotal = Math.round((taxableAmount + shippingCharge + tax + Number.EPSILON) * 100) / 100;
+    const feePercent = method === 'paypal' ? Number(paymentConfig.feePercent || 0) : 0;
+    const feeAmount = Math.round((grandTotal * feePercent / 100 + Number.EPSILON) * 100) / 100;
+    const payableAmount = Math.round((grandTotal + feeAmount + Number.EPSILON) * 100) / 100;
+    const processedItems = catalogItems.map((item) => {
+      const unitPrice = convert(item.unitPrice);
+      const discount = convert(item.discount);
+      const finalPrice = convert(item.finalPrice);
+      return {
+        ...item,
+        unitPrice,
+        discount,
+        finalPrice,
+        total: Math.round((finalPrice * item.quantity + Number.EPSILON) * 100) / 100,
+      };
+    });
 
     const order = await this.repository.create({
       user: user?._id || null,
@@ -166,27 +204,30 @@ class OrderService extends BaseService {
         subtotal,
         productDiscount,
         couponCode: couponDiscount ? couponCode : undefined,
-        couponDiscount,
+        couponDiscount: convertedCouponDiscount,
         shippingCharge,
         tax,
         taxRate: settings.taxRate || 0,
+        currency,
         grandTotal,
       },
 
       payment: {
-        // 'online' = Bluevine Payment Link, 'cod' = Cash on Delivery.
-        // Status always starts as 'pending' — for online payments it stays
-        // pending until an admin manually marks it "Paid" after confirming
-        // the payment landed in the Bluevine account.
-        method: paymentMethod || 'online',
+        method,
         status: 'pending',
+        currency,
+        baseAmount: grandTotal,
+        feePercent,
+        feeAmount,
+        payableAmount,
+        paymentLinkSnapshot: paymentConfig?.link || '',
       },
 
       shipping: {
         method: shippingMethod || 'standard',
       },
 
-      isCOD: paymentMethod === 'cod',
+      isCOD: method === 'cod',
     });
 
     // Stock is only decremented once the order document actually exists,

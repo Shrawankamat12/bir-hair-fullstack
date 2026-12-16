@@ -19,7 +19,11 @@ const empty = {
   storeName: '', storeEmail: '', storePhone: '', storeAddress: '', logo: '', favicon: '',
   seoTitle: '', seoDescription: '', seoKeywords: '',
   freeShippingThreshold: '', flatShippingRate: '', expressShippingRate: '', shippingZones: '',
-  paymentGateway: 'Bluevine Payment Link', bluevinePaymentLink: '', codEnabled: true,
+  paymentGateway: 'External payment links', bluevinePaymentLink: '',
+  paypalPaymentLink: 'https://paypal.me/Blessinghairexports', paypalFeePercent: 8.5, paypalEnabled: true,
+  holdLlcPaymentLink: 'https://pay.airwallex.com/ushho1iz3key', holdLlcEnabled: true,
+  catalogCurrency: 'INR', checkoutCurrency: 'USD', catalogToCheckoutRate: '',
+  codEnabled: true,
   taxRate: '', taxLabel: 'GST',
   smtpHost: '', smtpPort: '', smtpUser: '', smtpFrom: '',
   smsProvider: '', smsApiKey: '',
@@ -81,13 +85,20 @@ export default function Settings() {
           )}
           {tab === 'payment' && (
             <div className="grid grid-cols-2 gap-4">
-              <FormField label="Payment Gateway" className="col-span-2 sm:col-span-1"><Input value={values.paymentGateway} onChange={(e) => set('paymentGateway', e.target.value)} placeholder="Bluevine Payment Link" /></FormField>
+              <FormField label="Checkout Currency" hint="Payment-link providers are configured for USD." className="col-span-2 sm:col-span-1"><Input value={values.checkoutCurrency} onChange={(e) => set('checkoutCurrency', e.target.value.toUpperCase())} placeholder="USD" /></FormField>
+              <FormField label="Catalog Price Currency" hint="Currency used by existing product prices and shipping settings."><Input value={values.catalogCurrency} onChange={(e) => set('catalogCurrency', e.target.value.toUpperCase())} placeholder="INR" /></FormField>
+              <FormField label={`Rate: 1 ${values.catalogCurrency || 'INR'} to ${values.checkoutCurrency || 'USD'}`} hint="Required when catalog and checkout currencies differ. Checkout is blocked until a positive rate is saved."><Input type="number" min="0" step="0.000001" value={values.catalogToCheckoutRate} onChange={(e) => set('catalogToCheckoutRate', e.target.value)} /></FormField>
+              <FormField label="PayPal Payment Link" className="col-span-2"><Input type="url" value={values.paypalPaymentLink} onChange={(e) => set('paypalPaymentLink', e.target.value)} placeholder="https://paypal.me/…" /></FormField>
+              <FormField label="PayPal Fee (%)" hint="Applied only to PayPal orders."><Input type="number" min="0" max="100" step="0.01" value={values.paypalFeePercent} onChange={(e) => set('paypalFeePercent', e.target.value)} /></FormField>
+              <div className="col-span-2"><Switch checked={values.paypalEnabled} onChange={(v) => set('paypalEnabled', v)} label="PayPal Enabled" /></div>
+              <FormField label="Hold LLC / Airwallex Payment Link" className="col-span-2"><Input type="url" value={values.holdLlcPaymentLink} onChange={(e) => set('holdLlcPaymentLink', e.target.value)} placeholder="https://pay.airwallex.com/…" /></FormField>
+              <div className="col-span-2"><Switch checked={values.holdLlcEnabled} onChange={(v) => set('holdLlcEnabled', v)} label="Hold LLC Enabled" /></div>
               <FormField
-                label="Bluevine Payment Link"
+                label="Legacy Bluevine Payment Link"
                 className="col-span-2"
-                hint="Customers are redirected here after placing an order. Orders stay Pending until you mark them Paid manually."
+                hint="Kept for compatibility with existing orders. New checkouts use PayPal or Hold LLC."
               >
-                <Input value={values.bluevinePaymentLink} onChange={(e) => set('bluevinePaymentLink', e.target.value)} placeholder="https://pay.bluevine.com/p/…/pay/" />
+                <Input value={values.bluevinePaymentLink} onChange={(e) => set('bluevinePaymentLink', e.target.value)} placeholder="https://…" />
               </FormField>
               <div className="col-span-2"><Switch checked={values.codEnabled} onChange={(v) => set('codEnabled', v)} label="Cash on Delivery Enabled" /></div>
             </div>

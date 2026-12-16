@@ -55,6 +55,7 @@ export default function OrderInvoice() {
   const billing = order.billingAddress || order.shippingAddress || {};
   const shippingAddr = order.shippingAddress || {};
   const discount = (pricing.productDiscount ?? 0) + (pricing.couponDiscount ?? 0);
+  const currency = pricing.currency || payment.currency || 'INR';
 
   const reached = new Set((order.statusHistory || []).map((h) => h.status));
   if (order.orderStatus) reached.add(order.orderStatus);
@@ -98,7 +99,7 @@ export default function OrderInvoice() {
     const rows = items
       .map((it) => {
         const variant = formatVariant(it.variant);
-        return `<tr><td>${it.productName}${variant ? `<br/><small style="color:#888">${variant}</small>` : ''}</td><td>${it.sku || ''}</td><td>${it.quantity}</td><td>${formatCurrency(it.finalPrice ?? it.unitPrice)}</td><td>${formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity)}</td></tr>`;
+        return `<tr><td>${it.productName}${variant ? `<br/><small style="color:#888">${variant}</small>` : ''}</td><td>${it.sku || ''}</td><td>${it.quantity}</td><td>${formatCurrency(it.finalPrice ?? it.unitPrice, currency)}</td><td>${formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity, currency)}</td></tr>`;
       })
       .join('');
 
@@ -109,11 +110,12 @@ export default function OrderInvoice() {
       <p>Order #${order.orderNumber || id.slice(-6)} · ${formatDate(order.createdAt)}${order.invoiceNumber ? ` · Invoice #${order.invoiceNumber}` : ''}</p>
       <p>Bill To: ${billing.fullName || order.customerName || ''}<br/>${formatAddress(billing)}<br/>${order.customerEmail || ''}${billing.gstNumber ? `<br/>GSTIN: ${billing.gstNumber}` : ''}</p>
       <table><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead><tbody>${rows}</tbody></table>
-      <p style="text-align:right;margin-top:8px;">Subtotal: ${formatCurrency(pricing.subtotal)}</p>
-      <p style="text-align:right;">Shipping: ${formatCurrency(pricing.shippingCharge ?? 0)}</p>
-      <p style="text-align:right;">Discount: -${formatCurrency(discount)}</p>
-      ${pricing.tax ? `<p style="text-align:right;">Tax: ${formatCurrency(pricing.tax)}</p>` : ''}
-      <p style="text-align:right;margin-top:16px;font-size:16px;"><strong>Total: ${formatCurrency(pricing.grandTotal)}</strong></p>
+      <p style="text-align:right;margin-top:8px;">Subtotal: ${formatCurrency(pricing.subtotal, currency)}</p>
+      <p style="text-align:right;">Shipping: ${formatCurrency(pricing.shippingCharge ?? 0, currency)}</p>
+      <p style="text-align:right;">Discount: -${formatCurrency(discount, currency)}</p>
+      ${pricing.tax ? `<p style="text-align:right;">Tax: ${formatCurrency(pricing.tax, currency)}</p>` : ''}
+      ${payment.feeAmount > 0 ? `<p style="text-align:right;">PayPal fee (${payment.feePercent}%): ${formatCurrency(payment.feeAmount, currency)}</p>` : ''}
+      <p style="text-align:right;margin-top:16px;font-size:16px;"><strong>Total payable: ${formatCurrency(payment.payableAmount ?? pricing.grandTotal, currency)}</strong></p>
     `
     );
   };
@@ -216,10 +218,10 @@ export default function OrderInvoice() {
                     <td className="px-3 py-2.5"><code className="text-xs">{it.sku}</code></td>
                     <td className="px-3 py-2.5 text-ink-faint text-[12px]">{formatVariant(it.variant) || '—'}</td>
                     <td className="px-3 py-2.5">{it.quantity}</td>
-                    <td className="px-3 py-2.5">{formatCurrency(it.unitPrice)}</td>
-                    <td className="px-3 py-2.5">{formatCurrency(it.discount || 0)}</td>
-                    <td className="px-3 py-2.5">{formatCurrency(it.finalPrice ?? it.unitPrice)}</td>
-                    <td className="px-3 py-2.5 font-semibold">{formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity)}</td>
+                    <td className="px-3 py-2.5">{formatCurrency(it.unitPrice, currency)}</td>
+                    <td className="px-3 py-2.5">{formatCurrency(it.discount || 0, currency)}</td>
+                    <td className="px-3 py-2.5">{formatCurrency(it.finalPrice ?? it.unitPrice, currency)}</td>
+                    <td className="px-3 py-2.5 font-semibold">{formatCurrency(it.total ?? (it.finalPrice ?? it.unitPrice) * it.quantity, currency)}</td>
                   </tr>
                 ))}
                 {items.length === 0 && (
@@ -231,19 +233,20 @@ export default function OrderInvoice() {
 
           <div className="flex justify-end mt-4">
             <div className="text-right text-[13.5px] w-64">
-              <div className="flex justify-between py-1"><span className="text-ink-faint">Subtotal</span><span>{formatCurrency(pricing.subtotal)}</span></div>
-              <div className="flex justify-between py-1"><span className="text-ink-faint">Product Discount</span><span>-{formatCurrency(pricing.productDiscount || 0)}</span></div>
+              <div className="flex justify-between py-1"><span className="text-ink-faint">Subtotal</span><span>{formatCurrency(pricing.subtotal, currency)}</span></div>
+              <div className="flex justify-between py-1"><span className="text-ink-faint">Product Discount</span><span>-{formatCurrency(pricing.productDiscount || 0, currency)}</span></div>
               {pricing.couponCode && (
                 <div className="flex justify-between py-1">
                   <span className="text-ink-faint">Coupon ({pricing.couponCode})</span>
-                  <span>-{formatCurrency(pricing.couponDiscount || 0)}</span>
+                  <span>-{formatCurrency(pricing.couponDiscount || 0, currency)}</span>
                 </div>
               )}
-              <div className="flex justify-between py-1"><span className="text-ink-faint">Shipping</span><span>{formatCurrency(pricing.shippingCharge || 0)}</span></div>
+              <div className="flex justify-between py-1"><span className="text-ink-faint">Shipping</span><span>{formatCurrency(pricing.shippingCharge || 0, currency)}</span></div>
               {pricing.tax > 0 && (
-                <div className="flex justify-between py-1"><span className="text-ink-faint">Tax (GST)</span><span>{formatCurrency(pricing.tax)}</span></div>
+                <div className="flex justify-between py-1"><span className="text-ink-faint">Tax (GST)</span><span>{formatCurrency(pricing.tax, currency)}</span></div>
               )}
-              <div className="flex justify-between py-2 border-t border-border-soft mt-1 font-bold text-lg text-ink"><span>Grand Total</span><span>{formatCurrency(pricing.grandTotal)}</span></div>
+              {payment.feeAmount > 0 && <div className="flex justify-between py-1"><span className="text-ink-faint">PayPal Fee ({payment.feePercent}%)</span><span>{formatCurrency(payment.feeAmount, currency)}</span></div>}
+              <div className="flex justify-between py-2 border-t border-border-soft mt-1 font-bold text-lg text-ink"><span>Total Payable</span><span>{formatCurrency(payment.payableAmount ?? pricing.grandTotal, currency)}</span></div>
             </div>
           </div>
         </div>

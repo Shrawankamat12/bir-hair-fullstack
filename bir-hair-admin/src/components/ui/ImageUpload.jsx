@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { uploadImage } from '../../api/upload.api.js';
 import { Spinner, useToast } from './Feedback.jsx';
 import { resolveMediaUrl } from '../../lib/media.js';
+import mediaApi from '../../api/media.api.js';
 
 /** Single-image uploader — used for logos, banners, category images, avatars. */
 export function SingleImageUpload({ value, onChange, label = 'Image', aspect = 'aspect-square', className = '', onUploadStateChange }) {
@@ -164,13 +165,40 @@ export function GalleryUpload({ images = [], onChange }) {
 
 /** Simple video URL / upload field (hosted video is usually a URL, not a raw file, for admin panels). */
 export function VideoField({ value, onChange }) {
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  const upload = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const asset = await mediaApi.uploadVideo(file);
+      if (!asset?.url) throw new Error('Upload returned no URL');
+      onChange(asset.url);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || 'Video upload failed. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <input
-      type="url"
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder="https://... (YouTube, Vimeo, or hosted MP4 URL)"
-      className="w-full px-3.5 py-2.5 rounded-sm border border-border bg-surface-muted text-[14px] outline-none focus:border-brand-magenta focus:bg-white focus:shadow-[0_0_0_3px_rgba(168,59,171,0.12)]"
-    />
+    <div className="flex flex-col gap-2">
+      <input
+        type="url"
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="https://... (YouTube, Vimeo, or hosted MP4 URL)"
+        className="w-full px-3.5 py-2.5 rounded-sm border border-border bg-surface-muted text-[14px] outline-none focus:border-brand-magenta focus:bg-white focus:shadow-[0_0_0_3px_rgba(168,59,171,0.12)]"
+      />
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="text-xs font-semibold text-brand-magenta hover:underline disabled:opacity-50">
+          {busy ? 'Uploading…' : 'Upload MP4 / WebM / MOV'}
+        </button>
+        <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={(event) => upload(event.target.files?.[0])} />
+        <span className="text-[11px] text-ink-faint">Maximum 100 MB</span>
+      </div>
+    </div>
   );
 }

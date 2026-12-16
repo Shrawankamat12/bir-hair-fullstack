@@ -131,6 +131,7 @@ export function normalizeBlog(b) {
     cat: b.category,
     excerpt: b.excerpt,
     content: b.content,
+    externalUrl: b.externalUrl,
     date: b.publishedAt ? new Date(b.publishedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '',
     img: b.image,
   };

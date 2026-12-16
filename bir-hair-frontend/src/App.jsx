@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Toast from './components/Toast';
 import CompareTray from './components/CompareTray';
+import WhatsAppQuickContact from './components/WhatsAppQuickContact';
 
 import Home from './pages/Home';
 
@@ -27,6 +28,8 @@ const BlogDetail = lazy(() => import('./pages/BlogDetail'));
 const Contact = lazy(() => import('./pages/Contact'));
 const FAQ = lazy(() => import('./pages/FAQ'));
 const Wholesale = lazy(() => import('./pages/Wholesale'));
+const Dropshipping = lazy(() => import('./pages/Dropshipping'));
+const AdditionalBusinessPage = lazy(() => import('./pages/AdditionalBusinessPage'));
 const Policy = lazy(() => import('./pages/Policy'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -200,7 +203,17 @@ export default function App() {
 
             <Route
               path="/export"
-              element={<Wholesale />}
+              element={<Dropshipping />}
+            />
+
+            <Route
+              path="/dropshipping"
+              element={<Dropshipping />}
+            />
+
+            <Route
+              path="/:slug"
+              element={<AdditionalBusinessPage />}
             />
 
             {/* POLICY */}
@@ -224,6 +237,7 @@ export default function App() {
       <Toast />
 
       <CompareTray />
+      <WhatsAppQuickContact />
     </>
   );
 }

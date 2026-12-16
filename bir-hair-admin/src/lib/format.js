@@ -14,7 +14,13 @@ export function resolveMediaUrl(url) {
 
 export function formatCurrency(value, currency = 'INR') {
   const n = Number(value || 0);
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+  const isUsd = currency === 'USD';
+  return new Intl.NumberFormat(isUsd ? 'en-US' : 'en-IN', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: isUsd ? 2 : 0,
+    maximumFractionDigits: isUsd ? 2 : 0,
+  }).format(n);
 }
 
 export function formatDate(value, opts = {}) {

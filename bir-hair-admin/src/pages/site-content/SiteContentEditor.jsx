@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getSiteContent, updateSiteContent } from '../../api/siteContent.api.js';
 import { PageHeader, Card, Tabs, Button, FormField, Input, Textarea, Switch, TagInput } from '../../components/ui/index.js';
-import { SingleImageUpload } from '../../components/ui/ImageUpload.jsx';
+import { SingleImageUpload, VideoField } from '../../components/ui/ImageUpload.jsx';
 import { PageLoader, useToast } from '../../components/ui/Feedback.jsx';
 
 const TABS = [
@@ -13,6 +13,8 @@ const TABS = [
   { value: 'trust', label: 'Certifications & Countries' },
   { value: 'beforeafter', label: 'Before / After' },
   { value: 'social', label: 'Instagram & Videos' },
+  { value: 'business', label: 'Business Pages' },
+  { value: 'whatsapp', label: 'WhatsApp Numbers' },
   { value: 'coupon', label: 'Coupon Banner' },
   { value: 'faq', label: 'FAQ / Newsletter Teasers' },
   { value: 'footer', label: 'Footer' },
@@ -30,6 +32,19 @@ const empty = {
   beforeAfter: [],
   instagram: { handle: '', images: [] },
   videoReviews: [],
+  videoReviewLinks: { instagram: '', facebook: '', tiktok: '', pinterest: '' },
+  reels: [],
+  aboutPage: { title: '', introduction: '', paragraphs: [], images: [] },
+  wholesalePage: { heading: '', description: '', shippingHeading: '', shippingDescription: '', moqItems: [] },
+  dropshippingPage: {
+    heading: '', introduction: '', fulfilmentProcess: [], worldwideShipping: '', productPreparation: '',
+    businessBenefits: [], serviceFeeUsd: 5, feeExplanation: '', shippingAfterOrders: 10,
+    shippingRateUsd: 40, shippingWeightKg: 0.5, brandingOptions: [], importantNotes: [],
+  },
+  additionalBusinessPage: { title: '', routeSlug: '', introduction: '', sections: [], enabled: false },
+  whatsappNumbers: {
+    default: '', home: '', product: '', checkout: '', order: '', wholesale: '', dropshipping: '', additionalBusiness: '', about: '', contact: '', factory: '', journal: '', faq: '',
+  },
   couponBanner: { enabled: true, eyebrow: '', code: '', title: '', discountText: '', ctaText: '', ctaLink: '' },
   faqTeaser: { eyebrow: '', title: '', description: '', ctaText: '' },
   newsletterSection: { eyebrow: '', title: '', description: '' },
@@ -223,7 +238,7 @@ export default function SiteContentEditor() {
               <Repeater
                 items={values.beforeAfter}
                 onChange={(v) => set('beforeAfter', v)}
-                newItem={() => ({ title: '', tag: '', beforeImage: '', afterImage: '' })}
+                newItem={() => ({ title: '', tag: '', beforeImage: '', afterImage: '', beforeVideo: '', afterVideo: '' })}
                 render={(item, onItemChange) => (
                   <div className="flex flex-col gap-3 flex-1">
                     <div className="grid grid-cols-2 gap-3">
@@ -233,6 +248,10 @@ export default function SiteContentEditor() {
                     <div className="flex gap-3">
                       <SingleImageUpload value={item.beforeImage} onChange={(v) => onItemChange({ ...item, beforeImage: v })} label="Before" aspect="aspect-square" className="w-28 shrink-0" />
                       <SingleImageUpload value={item.afterImage} onChange={(v) => onItemChange({ ...item, afterImage: v })} label="After" aspect="aspect-square" className="w-28 shrink-0" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <FormField label="Before video URL"><VideoField value={item.beforeVideo} onChange={(v) => onItemChange({ ...item, beforeVideo: v })} /></FormField>
+                      <FormField label="After video URL"><VideoField value={item.afterVideo} onChange={(v) => onItemChange({ ...item, afterVideo: v })} /></FormField>
                     </div>
                   </div>
                 )}
@@ -253,6 +272,154 @@ export default function SiteContentEditor() {
                 <p className="text-[12.5px] font-semibold text-ink-muted mb-2">Video Review Thumbnails</p>
                 <ImageListRepeater items={values.videoReviews} onChange={(v) => set('videoReviews', v)} />
               </div>
+              <div>
+                <p className="text-[12.5px] font-semibold text-ink-muted mb-2">Video Review Social Links</p>
+                <div className="grid grid-cols-2 gap-4">
+                  {['instagram', 'facebook', 'tiktok', 'pinterest'].map((platform) => (
+                    <FormField key={platform} label={platform[0].toUpperCase() + platform.slice(1)}>
+                      <Input type="url" value={values.videoReviewLinks[platform]} onChange={(e) => set(`videoReviewLinks.${platform}`, e.target.value)} placeholder="https://…" />
+                    </FormField>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="text-[12.5px] font-semibold text-ink-muted mb-2">Homepage Reels (the storefront displays the first 3 enabled reels)</p>
+                <Repeater
+                  items={values.reels}
+                  onChange={(v) => set('reels', v)}
+                  newItem={() => ({ title: '', caption: '', videoUrl: '', thumbnailUrl: '', shareUrl: '', enabled: true })}
+                  render={(item, onItemChange) => (
+                    <div className="grid flex-1 grid-cols-2 gap-3">
+                      <Input value={item.title} placeholder="Reel title" onChange={(e) => onItemChange({ ...item, title: e.target.value })} />
+                      <Input value={item.caption} placeholder="Caption" onChange={(e) => onItemChange({ ...item, caption: e.target.value })} />
+                      <FormField label="Video URL" className="col-span-2"><VideoField value={item.videoUrl} onChange={(v) => onItemChange({ ...item, videoUrl: v })} /></FormField>
+                      <FormField label="Thumbnail image"><SingleImageUpload value={item.thumbnailUrl} onChange={(v) => onItemChange({ ...item, thumbnailUrl: v })} label="Reel thumbnail" className="w-28" /></FormField>
+                      <FormField label="Share URL"><Input type="url" value={item.shareUrl} onChange={(e) => onItemChange({ ...item, shareUrl: e.target.value })} placeholder="Optional; defaults to this page" /></FormField>
+                      <div className="col-span-2"><Switch checked={item.enabled !== false} onChange={(v) => onItemChange({ ...item, enabled: v })} label="Show this reel" /></div>
+                    </div>
+                  )}
+                />
+              </div>
+            </div>
+          )}
+
+          {tab === 'business' && (
+            <div className="max-w-3xl flex flex-col gap-8">
+              <section className="flex flex-col gap-4">
+                <h3 className="font-semibold text-ink">About Page</h3>
+                <FormField label="Page title"><Input value={values.aboutPage.title} onChange={(e) => set('aboutPage.title', e.target.value)} /></FormField>
+                <FormField label="Introduction"><Textarea rows={2} value={values.aboutPage.introduction} onChange={(e) => set('aboutPage.introduction', e.target.value)} /></FormField>
+                <FormField label="Story paragraphs"><TagInput value={values.aboutPage.paragraphs} onChange={(v) => set('aboutPage.paragraphs', v)} placeholder="Add a paragraph" /></FormField>
+                <div><p className="text-[12.5px] font-semibold text-ink-muted mb-2">About page images</p><ImageListRepeater items={values.aboutPage.images} onChange={(v) => set('aboutPage.images', v)} /></div>
+              </section>
+
+              <section className="flex flex-col gap-4">
+                <h3 className="font-semibold text-ink">Wholesale Page</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField label="Heading"><Input value={values.wholesalePage.heading} onChange={(e) => set('wholesalePage.heading', e.target.value)} /></FormField>
+                  <FormField label="Description" className="col-span-2"><Textarea rows={2} value={values.wholesalePage.description} onChange={(e) => set('wholesalePage.description', e.target.value)} /></FormField>
+                  <FormField label="Worldwide support heading"><Input value={values.wholesalePage.shippingHeading} onChange={(e) => set('wholesalePage.shippingHeading', e.target.value)} /></FormField>
+                  <FormField label="Worldwide support description" className="col-span-2"><Textarea rows={2} value={values.wholesalePage.shippingDescription} onChange={(e) => set('wholesalePage.shippingDescription', e.target.value)} /></FormField>
+                </div>
+                <p className="text-[12.5px] font-semibold text-ink-muted">MOQ and lead times</p>
+                <Repeater
+                  items={values.wholesalePage.moqItems}
+                  onChange={(v) => set('wholesalePage.moqItems', v)}
+                  newItem={() => ({ product: '', moq: '', leadTime: '' })}
+                  render={(item, onItemChange) => (
+                    <div className="grid flex-1 grid-cols-3 gap-3">
+                      <Input value={item.product} placeholder="Product" onChange={(e) => onItemChange({ ...item, product: e.target.value })} />
+                      <Input value={item.moq} placeholder="MOQ" onChange={(e) => onItemChange({ ...item, moq: e.target.value })} />
+                      <Input value={item.leadTime} placeholder="Lead time" onChange={(e) => onItemChange({ ...item, leadTime: e.target.value })} />
+                    </div>
+                  )}
+                />
+              </section>
+
+              <section className="flex flex-col gap-4">
+                <h3 className="font-semibold text-ink">Global Dropshipping</h3>
+                <FormField label="Page heading"><Input value={values.dropshippingPage.heading} onChange={(e) => set('dropshippingPage.heading', e.target.value)} /></FormField>
+                <FormField label="Introduction from the client document"><Textarea rows={3} value={values.dropshippingPage.introduction} onChange={(e) => set('dropshippingPage.introduction', e.target.value)} /></FormField>
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField label="Service fee (USD / order)"><Input type="number" min="0" step="0.01" value={values.dropshippingPage.serviceFeeUsd} onChange={(e) => set('dropshippingPage.serviceFeeUsd', Number(e.target.value))} /></FormField>
+                  <FormField label="Monthly orders before subsequent shipping rate applies"><Input type="number" min="0" value={values.dropshippingPage.shippingAfterOrders} onChange={(e) => set('dropshippingPage.shippingAfterOrders', Number(e.target.value))} /></FormField>
+                  <FormField label="Shipping rate (USD)"><Input type="number" min="0" step="0.01" value={values.dropshippingPage.shippingRateUsd} onChange={(e) => set('dropshippingPage.shippingRateUsd', Number(e.target.value))} /></FormField>
+                  <FormField label="Weight increment (kg)"><Input type="number" min="0.01" step="0.01" value={values.dropshippingPage.shippingWeightKg} onChange={(e) => set('dropshippingPage.shippingWeightKg', Number(e.target.value))} /></FormField>
+                </div>
+                <FormField label="Fee and customs explanation"><Textarea rows={2} value={values.dropshippingPage.feeExplanation} onChange={(e) => set('dropshippingPage.feeExplanation', e.target.value)} /></FormField>
+                <FormField label="Worldwide shipping information"><Textarea rows={2} value={values.dropshippingPage.worldwideShipping} onChange={(e) => set('dropshippingPage.worldwideShipping', e.target.value)} /></FormField>
+                <FormField label="Product preparation and dispatch"><Textarea rows={2} value={values.dropshippingPage.productPreparation} onChange={(e) => set('dropshippingPage.productPreparation', e.target.value)} /></FormField>
+                <FormField label="Important notes">
+                  <TagInput value={values.dropshippingPage.importantNotes} onChange={(v) => set('dropshippingPage.importantNotes', v)} placeholder="Add a client requirement" />
+                </FormField>
+                <p className="text-[12.5px] font-semibold text-ink-muted">Branding options</p>
+                <Repeater
+                  items={values.dropshippingPage.brandingOptions}
+                  onChange={(v) => set('dropshippingPage.brandingOptions', v)}
+                  newItem={() => ({ title: '', description: '' })}
+                  render={(item, onItemChange) => (
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Input value={item.title} placeholder="Option name" onChange={(e) => onItemChange({ ...item, title: e.target.value })} />
+                      <Textarea rows={2} value={item.description} placeholder="Description" onChange={(e) => onItemChange({ ...item, description: e.target.value })} />
+                    </div>
+                  )}
+                />
+                <p className="text-[12.5px] font-semibold text-ink-muted">Fulfilment process and business benefits</p>
+                <Repeater
+                  items={values.dropshippingPage.fulfilmentProcess}
+                  onChange={(v) => set('dropshippingPage.fulfilmentProcess', v)}
+                  newItem={() => ({ title: '', description: '' })}
+                  render={(item, onItemChange) => (
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Input value={item.title} placeholder="Step" onChange={(e) => onItemChange({ ...item, title: e.target.value })} />
+                      <Textarea rows={2} value={item.description} placeholder="Description" onChange={(e) => onItemChange({ ...item, description: e.target.value })} />
+                    </div>
+                  )}
+                />
+                <Repeater
+                  items={values.dropshippingPage.businessBenefits}
+                  onChange={(v) => set('dropshippingPage.businessBenefits', v)}
+                  newItem={() => ({ title: '', description: '' })}
+                  render={(item, onItemChange) => (
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Input value={item.title} placeholder="Benefit" onChange={(e) => onItemChange({ ...item, title: e.target.value })} />
+                      <Textarea rows={2} value={item.description} placeholder="Description" onChange={(e) => onItemChange({ ...item, description: e.target.value })} />
+                    </div>
+                  )}
+                />
+              </section>
+
+              <section className="flex flex-col gap-4 border-t border-border-soft pt-6">
+                <h3 className="font-semibold text-ink">Unspecified Additional Business Page</h3>
+                <p className="text-xs text-ink-faint">The client brief does not name this page or provide its content. These fields remain unpublished until the page is confirmed.</p>
+                <FormField label="Page title"><Input value={values.additionalBusinessPage.title} onChange={(e) => set('additionalBusinessPage.title', e.target.value)} /></FormField>
+                <FormField label="Route slug"><Input value={values.additionalBusinessPage.routeSlug} onChange={(e) => set('additionalBusinessPage.routeSlug', e.target.value)} placeholder="Requires client confirmation" /></FormField>
+                <FormField label="Introduction"><Textarea rows={2} value={values.additionalBusinessPage.introduction} onChange={(e) => set('additionalBusinessPage.introduction', e.target.value)} /></FormField>
+                <p className="text-[12.5px] font-semibold text-ink-muted">Page sections</p>
+                <Repeater
+                  items={values.additionalBusinessPage.sections}
+                  onChange={(v) => set('additionalBusinessPage.sections', v)}
+                  newItem={() => ({ title: '', description: '' })}
+                  render={(item, onItemChange) => (
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Input value={item.title} placeholder="Section title" onChange={(e) => onItemChange({ ...item, title: e.target.value })} />
+                      <Textarea rows={2} value={item.description} placeholder="Section content" onChange={(e) => onItemChange({ ...item, description: e.target.value })} />
+                    </div>
+                  )}
+                />
+                <Switch checked={values.additionalBusinessPage.enabled} onChange={(v) => set('additionalBusinessPage.enabled', v)} label="Enable after the page name and content are confirmed" />
+              </section>
+            </div>
+          )}
+
+          {tab === 'whatsapp' && (
+            <div className="max-w-2xl flex flex-col gap-4">
+              <p className="text-sm text-ink-muted">Enter only verified WhatsApp phone numbers, including country code. Leave fields blank until confirmed; the storefront will not guess a number.</p>
+              {Object.keys(values.whatsappNumbers).map((key) => (
+                <FormField key={key} label={key === 'default' ? 'Default' : key[0].toUpperCase() + key.slice(1)}>
+                  <Input value={values.whatsappNumbers[key]} onChange={(e) => set(`whatsappNumbers.${key}`, e.target.value)} placeholder="+ country code and number" />
+                </FormField>
+              ))}
             </div>
           )}
 

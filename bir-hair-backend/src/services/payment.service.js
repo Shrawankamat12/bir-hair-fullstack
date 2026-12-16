@@ -1,35 +1,132 @@
-const logger = require('../config/logger');
-const { settingRepository } = require('../repositories');
+const AppError = require('../utils/AppError');
+const { orderRepository } = require('../repositories');
+const settingService = require('./setting.service');
 
-// B.I.R Hair now takes online payments through a single, fixed Bluevine
-// Payment Link instead of an embedded gateway. The customer is redirected
-// to this link after placing an order; the order stays "pending / unpaid"
-// until an admin manually marks it as Paid in the admin panel once the
-// Bluevine payment shows up in the account.
-//
-// The link lives in the DB (Setting.bluevinePaymentLink), set from the
-// admin panel's Settings -> Payment tab. process.env.BLUEVINE_PAYMENT_LINK
-// is only a fallback for first boot, before anyone has saved Settings --
-// setting.service.js seeds the DB from it automatically on first read.
-const envFallback = process.env.BLUEVINE_PAYMENT_LINK || '';
+const roundMoney = (amount) => Math.round((Number(amount) + Number.EPSILON) * 100) / 100;
 
-if (!envFallback) {
-  logger.warn('BLUEVINE_PAYMENT_LINK env var not set - relying entirely on the admin-panel Settings value for online payments.');
+function paymentUrl(method, link, amount, currency) {
+  if (!link || method !== 'paypal') return link || '';
+
+  try {
+    const url = new URL(link);
+    if (url.hostname.toLowerCase() !== 'paypal.me') return link;
+    return `${url.origin}${url.pathname.replace(/\/+$/, '')}/${roundMoney(amount).toFixed(2)}${currency}`;
+  } catch {
+    return link;
+  }
 }
 
 class PaymentService {
-  async _getLink() {
-    const settings = await settingRepository.model.findOne();
-    return (settings && settings.bluevinePaymentLink) || envFallback || '';
+  async getOptions() {
+    const settings = await settingService.get();
+    const catalogCurrency = String(settings.catalogCurrency || 'INR').toUpperCase();
+    const currency = String(settings.checkoutCurrency || 'USD').toUpperCase();
+    const conversionRate = catalogCurrency === currency
+      ? 1
+      : Number(settings.catalogToCheckoutRate);
+    const currencyConfigured = Number.isFinite(conversionRate) && conversionRate > 0;
+
+    return {
+      currency,
+      catalogCurrency,
+      conversionRate: currencyConfigured ? conversionRate : null,
+      currencyConfigured,
+      configurationMessage: currencyConfigured
+        ? ''
+        : `Set the conversion rate from ${catalogCurrency} to ${currency} in Admin Settings before accepting checkout orders.`,
+      codEnabled: settings.codEnabled !== false,
+      methods: [
+        {
+          id: 'paypal',
+          enabled: settings.paypalEnabled !== false && Boolean(settings.paypalPaymentLink) && currencyConfigured && currency === 'USD',
+          link: settings.paypalPaymentLink || '',
+          feePercent: Number(settings.paypalFeePercent ?? 8.5),
+        },
+        {
+          id: 'hold_llc',
+          enabled: settings.holdLlcEnabled !== false && Boolean(settings.holdLlcPaymentLink) && currencyConfigured && currency === 'USD',
+          link: settings.holdLlcPaymentLink || '',
+          feePercent: 0,
+        },
+      ],
+    };
+  }
+
+  async getConfiguredMethod(method) {
+    const options = await this.getOptions();
+    const configured = options.methods.find((item) => item.id === method);
+    if (!configured?.enabled) {
+      throw new AppError('This payment method is not currently available.', 400);
+    }
+    return { ...configured, currency: options.currency, conversionRate: options.conversionRate };
+  }
+
+  async getOrderInfo(orderNumber) {
+    const order = await orderRepository.model.findOne({ orderNumber });
+    if (!order) throw new AppError('Order not found', 404);
+    if (!['paypal', 'hold_llc'].includes(order.payment?.method)) {
+      throw new AppError('This order does not use a supported external payment method.', 400);
+    }
+
+    const payment = order.payment;
+    const currency = payment.currency || order.pricing?.currency || 'USD';
+    const baseAmount = Number(payment.baseAmount ?? order.pricing?.grandTotal ?? 0);
+    const feeAmount = Number(payment.feeAmount || 0);
+    const payableAmount = Number(payment.payableAmount ?? roundMoney(baseAmount + feeAmount));
+    const methodLabel = payment.method === 'paypal' ? 'PayPal' : 'Hold LLC';
+    const link = payment.paymentLinkSnapshot || '';
+
+    return {
+      method: payment.method,
+      methodLabel,
+      currency,
+      baseAmount,
+      feePercent: Number(payment.feePercent || 0),
+      feeAmount,
+      payableAmount,
+      link,
+      payUrl: paymentUrl(payment.method, link, payableAmount, currency),
+      status: payment.status,
+      reference: payment.paymentReference || '',
+    };
+  }
+
+  async submitReference(orderNumber, { email, reference } = {}) {
+    const order = await orderRepository.model.findOne({ orderNumber });
+    if (!order) throw new AppError('Order not found', 404);
+    if (!['paypal', 'hold_llc'].includes(order.payment?.method)) {
+      throw new AppError('This order does not accept an external payment reference.', 400);
+    }
+    if (String(order.customerEmail || '').toLowerCase() !== String(email || '').trim().toLowerCase()) {
+      throw new AppError('The email does not match this order.', 403);
+    }
+    if (order.payment.status === 'paid') {
+      throw new AppError('This order is already marked as paid.', 409);
+    }
+
+    const cleanReference = String(reference || '').trim();
+    if (cleanReference.length < 3 || cleanReference.length > 120) {
+      throw new AppError('Payment reference must be between 3 and 120 characters.', 400);
+    }
+
+    order.payment.paymentReference = cleanReference;
+    order.payment.status = 'awaiting_verification';
+    await order.save();
+
+    return { status: order.payment.status };
+  }
+
+  async _getLegacyLink() {
+    const settings = await settingService.get();
+    return settings.bluevinePaymentLink || process.env.BLUEVINE_PAYMENT_LINK || '';
   }
 
   async isConfigured() {
-    const link = await this._getLink();
-    return Boolean(link);
+    return Boolean(await this._getLegacyLink());
   }
 
   async getPaymentLink() {
-    return this._getLink();
+    return this._getLegacyLink();
   }
 }
 

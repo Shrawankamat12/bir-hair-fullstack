@@ -9,7 +9,7 @@ import { slugify } from '../../lib/format.js';
 const CATEGORY_OPTIONS = ['Hair Care', 'Education', 'Styling Tips', 'News', 'Customer Stories'];
 
 const empty = {
-  title: '', slug: '', category: 'Hair Care', tags: [], excerpt: '', content: '',
+  title: '', slug: '', category: 'Hair Care', tags: [], excerpt: '', content: '', externalUrl: '',
   image: '', seoTitle: '', seoDescription: '', isPublished: true,
 };
 
@@ -81,6 +81,9 @@ export default function BlogForm() {
               </FormField>
               <FormField label="Content" className="col-span-2">
                 <Textarea rows={12} value={values.content} onChange={(e) => set('content', e.target.value)} />
+              </FormField>
+              <FormField label="External article URL (optional)" className="col-span-2">
+                <Input type="url" value={values.externalUrl} onChange={(e) => set('externalUrl', e.target.value)} placeholder="https://…" />
               </FormField>
             </div>
           </Card>

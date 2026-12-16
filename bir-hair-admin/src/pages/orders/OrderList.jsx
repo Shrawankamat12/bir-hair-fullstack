@@ -44,7 +44,7 @@ export default function OrderList() {
     },
     { key: 'customerName', label: 'Customer', render: (r) => r.customerName || r.shippingAddress?.fullName || 'Guest' },
     { key: 'itemsCount', label: 'Items', render: (r) => r.itemsCount ?? r.items?.length ?? 0 },
-    { key: 'grandTotal', label: 'Total', sortable: true, render: (r) => formatCurrency(r.pricing?.grandTotal) },
+    { key: 'grandTotal', label: 'Total', sortable: true, render: (r) => formatCurrency(r.pricing?.grandTotal, r.pricing?.currency || 'INR') },
     { key: 'paymentStatus', label: 'Payment', render: (r) => <StatusBadge status={r.payment?.status || 'pending'} /> },
     { key: 'orderStatus', label: 'Order Status', render: (r) => <StatusBadge status={r.orderStatus || 'pending'} /> },
     { key: 'createdAt', label: 'Date', sortable: true, render: (r) => formatDate(r.createdAt) },

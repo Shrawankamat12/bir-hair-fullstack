@@ -24,6 +24,7 @@ import QuickView from "../components/QuickView";
 import { useRecentlyViewedList } from "../hooks/useRecentlyViewed";
 import { rupee } from "../lib/format";
 import { resolveImageUrl } from "../lib/api";
+import { createWhatsAppShareLink } from "../lib/whatsapp";
 import {
   useCategories,
   useProductsByBadge,
@@ -120,6 +121,73 @@ function mergeShelf(flagList = [], badgeList = []) {
   return [...flagList, ...badgeList.filter((p) => !seen.has(p.id))];
 }
 
+function isDirectVideo(url = '') {
+  return /^https?:\/\/.+\.(mp4|webm|mov|ogg)(?:[?#].*)?$/i.test(url)
+    || /^\/uploads\/.+\.(mp4|webm|mov|ogg)(?:[?#].*)?$/i.test(url);
+}
+
+function safeVideoSource(url = '') {
+  if (/^\/uploads\/[a-zA-Z0-9_./-]+\.(mp4|webm|mov)(?:[?#][^\s]*)?$/i.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? url : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeExternalLink(url = '') {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? url : '';
+  } catch {
+    return '';
+  }
+}
+
+function ReelShareButton({ reel }) {
+  const [shareStatus, setShareStatus] = useState('');
+  const shareUrl = safeExternalLink(reel.shareUrl)
+    || safeExternalLink(reel.videoUrl)
+    || (safeVideoSource(reel.videoUrl).startsWith('/') ? new URL(reel.videoUrl, window.location.origin).href : '');
+
+  async function shareReel() {
+    if (!shareUrl) {
+      setShareStatus('This reel does not have a shareable link yet.');
+      return;
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: reel.title || 'B.I.R Hair Factory reel', text: reel.caption || '', url: shareUrl });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareStatus('Reel link copied.');
+      } else {
+        setShareStatus('Sharing is unavailable in this browser. Use the WhatsApp link instead.');
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setShareStatus('Could not share the reel. Please try again.');
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-3 pb-3">
+      <button type="button" className="text-xs font-semibold text-white underline" onClick={shareReel}>Share reel</button>
+      {shareUrl && (
+        <a
+          href={createWhatsAppShareLink(reel.title || 'Watch this B.I.R Hair Factory reel', shareUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-semibold text-white underline"
+        >
+          Share on WhatsApp
+        </a>
+      )}
+      {shareStatus && <span className="w-full text-xs text-white/75" role="status">{shareStatus}</span>}
+    </div>
+  );
+}
+
 export default function Home() {
   const { siteContent: sc } = useSiteContent();
   const { categories } = useCategories();
@@ -150,6 +218,9 @@ export default function Home() {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   const featuredCategories = categories.filter((c) => c.featured);
+  const rawIndianCategory = categories.find((category) => /raw indian texture/i.test(`${category.name} ${category.slug}`));
+  const blondeCategory = categories.find((category) => /blonde/i.test(`${category.name} ${category.slug}`));
+  const textureNames = ['Straight', 'Wavy', 'Curly'];
   const dealOfDay = flashSaleProducts[0] || bestSellers[0] || gridProducts[0];
 
   // Section visibility is admin-controlled (Website Content -> Home Sections). Defaults to
@@ -246,6 +317,9 @@ export default function Home() {
   const videoImages = sc?.videoReviews?.length
     ? sc.videoReviews.map((img) => resolveImageUrl(img))
     : FALLBACK_VIDEOS;
+  const reels = sc?.reels?.filter((reel) => reel.enabled !== false && safeVideoSource(reel.videoUrl)) || [];
+  const visibleReels = reels.slice(0, 3);
+  const reviewSocialLinks = Object.entries(sc?.videoReviewLinks || {}).filter(([, url]) => /^https:\/\//i.test(url || ''));
   const coupon = sc?.couponBanner || {};
   const faqTeaser = sc?.faqTeaser || {};
   const faqItems = faqTeaser.items?.length
@@ -850,9 +924,8 @@ export default function Home() {
           <div className="container">
             <div className="section-head">
               <span className="eyebrow">Shop by Category</span>
-              <h2 className="section-title">
-                Every Texture, One Factory Floor
-              </h2>
+              <h2 className="section-title">Raw Indian Texture, One Factory Floor</h2>
+              <p className="mt-2 text-sm text-ink-muted">Explore Straight, Wavy, Curly and Blonde selections from our catalog.</p>
             </div>
             <div className="cat-row cat-row--grid">
               {categories.map((c) => (
@@ -860,11 +933,11 @@ export default function Home() {
               ))}
             </div>
             <div className="cat-tags">
-              {["Hair Type", "Texture", "Length", "Color"].map((t) => (
-                <Link to="/shop" key={t} className="cat-tag">
-                  Shop by {t}
-                </Link>
+              <Link to={rawIndianCategory ? `/shop?category=${encodeURIComponent(rawIndianCategory.id)}` : '/shop'} className="cat-tag">Raw Indian Texture</Link>
+              {textureNames.filter((name) => /^(straight|wavy|curly)$/i.test(name)).map((name) => (
+                <Link to={`/shop?texture=${encodeURIComponent(name)}`} key={name} className="cat-tag">{name}</Link>
               ))}
+              <Link to={blondeCategory ? `/shop?category=${encodeURIComponent(blondeCategory.id)}` : '/shop'} className="cat-tag">Blonde</Link>
             </div>
           </div>
         </Reveal>
@@ -883,7 +956,46 @@ export default function Home() {
                  [-ms-overflow-style:none]
                  [scrollbar-width:none]"
           >
-            {videoImages.map((img, i) => (
+            {visibleReels.length > 0 ? visibleReels.map((reel, i) => (
+              <article
+                className="relative w-[calc((100%-80px)/6)] min-w-[180px] shrink-0 overflow-hidden rounded-[18px] bg-[#2b1818]"
+                key={`${reel.title}-${i}`}
+              >
+                {isDirectVideo(reel.videoUrl) ? (
+                  <video
+                    className="aspect-[9/16] w-full object-cover"
+                    src={safeVideoSource(reel.videoUrl)}
+                    poster={reel.thumbnailUrl ? resolveImageUrl(reel.thumbnailUrl) : undefined}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label={reel.title || 'B.I.R Hair Factory reel'}
+                  />
+                ) : (
+                  <a
+                    href={safeExternalLink(reel.shareUrl) || safeExternalLink(reel.videoUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
+                    aria-label={`Watch ${reel.title || 'reel'} on social media`}
+                  >
+                    {reel.thumbnailUrl ? (
+                      <img src={resolveImageUrl(reel.thumbnailUrl)} alt="" className="aspect-[9/16] w-full object-cover" loading="lazy" />
+                    ) : (
+                      <div className="flex aspect-[9/16] items-center justify-center px-4 text-center text-sm text-white">Watch this reel</div>
+                    )}
+                    <span className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-900 shadow-lg"><FiPlay /></span>
+                  </a>
+                )}
+                {(reel.title || reel.caption) && (
+                  <div className="p-3 text-white">
+                    {reel.title && <h3 className="text-sm font-semibold">{reel.title}</h3>}
+                    {reel.caption && <p className="mt-1 text-xs text-white/75">{reel.caption}</p>}
+                  </div>
+                )}
+                <ReelShareButton reel={reel} />
+              </article>
+            )) : videoImages.map((img, i) => (
               <div
                 className="relative w-[calc((100%-80px)/6)] min-w-[150px] shrink-0"
                 key={i}
@@ -908,6 +1020,15 @@ export default function Home() {
               </div>
             ))}
           </div>
+          {reviewSocialLinks.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-3">
+              {reviewSocialLinks.map(([platform, url]) => (
+                <a key={platform} href={url} target="_blank" rel="noopener noreferrer" className="btn btn-outline on-light btn-sm">
+                  More on {platform[0].toUpperCase() + platform.slice(1)}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </Reveal>
 
@@ -1295,24 +1416,16 @@ export default function Home() {
               {beforeAfter.map((b) => (
                 <div className="ba-card" key={b.title}>
                   <div className="ba-split">
-                    <PhotoBlock
-                      tone="beige"
-                      ratio="1/1"
-                      rounded={0}
-                      label="Before"
-                      strands={false}
-                      src={b.beforeImage}
-                      alt={`${b.title} — before`}
-                    />
-                    <PhotoBlock
-                      tone="gold"
-                      ratio="1/1"
-                      rounded={0}
-                      label="After"
-                      strands={false}
-                      src={b.afterImage}
-                      alt={`${b.title} — after`}
-                    />
+                    {safeVideoSource(b.beforeVideo) ? (
+                      <video className="aspect-square w-full object-cover" src={safeVideoSource(b.beforeVideo)} poster={b.beforeImage || undefined} controls playsInline preload="metadata" aria-label={`${b.title} — before`} />
+                    ) : (
+                      <PhotoBlock tone="beige" ratio="1/1" rounded={0} label="Before" strands={false} src={b.beforeImage} alt={`${b.title} — before`} />
+                    )}
+                    {safeVideoSource(b.afterVideo) ? (
+                      <video className="aspect-square w-full object-cover" src={safeVideoSource(b.afterVideo)} poster={b.afterImage || undefined} controls playsInline preload="metadata" aria-label={`${b.title} — after`} />
+                    ) : (
+                      <PhotoBlock tone="gold" ratio="1/1" rounded={0} label="After" strands={false} src={b.afterImage} alt={`${b.title} — after`} />
+                    )}
                   </div>
                   <h4>{b.title}</h4>
                   <span className="ba-tag">{b.tag}</span>

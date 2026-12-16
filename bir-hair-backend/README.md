@@ -47,6 +47,7 @@ bir-hair-backend/
 │   │   ├── auth.middleware.js    # JWT protect
 │   │   ├── admin.middleware.js   # role check
 │   │   ├── upload.middleware.js  # multer image upload
+│   │   ├── videoUpload.middleware.js # protected MP4/WebM/MOV upload
 │   │   └── error.middleware.js
 │   ├── utils/
 │   │   ├── generateToken.js
@@ -70,6 +71,8 @@ Public (frontend consumes these for Home/Shop/ProductDetail/Blog/FAQ/Contact/Who
 - `POST /coupons/apply`
 - `POST /contact`
 - `POST /wholesale`
+- `GET /payments/options`, `GET /payments/orders/:orderNumber`, `POST /payments/orders/:orderNumber/reference`
+- `GET /site-content`
 - `GET /reviews/product/:productId`, `POST /reviews`
 
 Auth:
@@ -90,6 +93,15 @@ Admin panel (JWT + role=admin/staff, base `/api/v1/admin`):
 - `/admin/reviews` — approve/delete
 - `/admin/contact-messages`, `/admin/wholesale-inquiries` — lead management
 - `/admin/upload` — image upload (multipart `image` field)
+- `/admin/media/video` — video upload (multipart `video` field; MP4/WebM/MOV, max 100 MB)
+- `/admin/site-content` — update CMS, wholesale/MOQ, dropshipping, reels, WhatsApp and page content
+- `/admin/settings` — payment links, currencies, conversion rate and payment availability
+
+## USD checkout setup
+
+The supplied PayPal and Hold LLC/Airwallex links and PayPal's 8.5% fee are the initial Settings defaults. Catalog prices are currently stored in INR. Before accepting USD orders, an authorized administrator must set the actual catalog currency and a verified `catalogToCheckoutRate` in Admin → Settings. Checkout remains unavailable when a required conversion rate is missing; do not guess an exchange rate. External payments remain pending until an administrator verifies the provider payment and marks the order paid.
+
+Video uploads use the existing protected Admin Media API. Cloudinary uses its video resource type when configured; otherwise files are stored under `src/uploads/videos`. Set the same optional Cloudinary credentials described in `.env.example` for persistent production media storage.
 
 ## Frontend integration notes
 - Replace static imports from `src/data/products.js` with `fetch`/`axios` calls to the endpoints above.

@@ -164,8 +164,9 @@ export const ordersApi = {
 };
 
 export const paymentsApi = {
-  // { configured, paymentLink } — the Bluevine Payment Link is configured
-  // by admins in Settings -> Payment and read live from the DB.
+  options: () => api.get('/payments/options'),
+  orderInfo: (orderNumber) => api.get(`/payments/orders/${encodeURIComponent(orderNumber)}`),
+  submitReference: (orderNumber, payload) => api.post(`/payments/orders/${encodeURIComponent(orderNumber)}/reference`, payload),
   status: () =>
     api.get('/payments/status'),
 };

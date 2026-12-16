@@ -5,9 +5,11 @@ import PageHeader from '../components/PageHeader';
 import { LineSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateBlocks';
 import { useStore } from '../context/StoreContext';
-import { rupee } from '../lib/format';
+import { moneyExact } from '../lib/format';
 import { resolveImageUrl } from '../lib/api';
 import { ordersApi } from '../lib/resources';
+import { useSiteContent } from '../hooks/useStoreData';
+import { createWhatsAppLink, getWhatsAppDestination } from '../lib/whatsapp';
 
 const STATUS_STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'delivered'];
 const STEP_LABELS = ['Placed', 'Confirmed', 'Packed', 'Shipped', 'Delivered'];
@@ -46,6 +48,7 @@ function formatAddress(addr) {
 export default function OrderDetail() {
   const { id } = useParams();
   const { user, authChecked } = useStore();
+  const { siteContent } = useSiteContent();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -133,6 +136,11 @@ export default function OrderDetail() {
 
   const currentIdx = STATUS_STEPS.indexOf(order.orderStatus);
   const isTerminalNegative = ['cancelled', 'returned', 'refunded'].includes(order.orderStatus);
+  const orderCurrency = order.pricing?.currency || order.payment?.currency || 'INR';
+  const orderWhatsApp = createWhatsAppLink(
+    getWhatsAppDestination(siteContent, 'order'),
+    `Hello, I have a question about order ${order.orderNumber}.`,
+  );
 
   return (
     <>
@@ -144,13 +152,18 @@ export default function OrderDetail() {
 
       <div className="section">
         <div className="container" style={{ maxWidth: 880 }}>
+          {orderWhatsApp && (
+            <a className="btn btn-outline on-light mb-4" href={orderWhatsApp} target="_blank" rel="noopener noreferrer">
+              Ask about this order on WhatsApp
+            </a>
+          )}
           {/* Status header */}
           <div className="rounded-2xl border border-black/5 bg-white p-6 shadow-[0_16px_40px_-28px_rgba(226,36,103,0.3)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 pb-4">
               <div>
                 <p className="text-sm font-bold text-gray-900">Order Status</p>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  {rupee(order.pricing?.grandTotal ?? 0)} · {order.items?.length || 0} item(s)
+                  {moneyExact(order.payment?.payableAmount ?? order.pricing?.grandTotal ?? 0, orderCurrency)} · {order.items?.length || 0} item(s)
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -226,7 +239,7 @@ export default function OrderDetail() {
                       Qty {item.quantity}
                     </p>
                   </div>
-                  <p className="shrink-0 text-sm font-bold text-gray-900">{rupee(item.total)}</p>
+                  <p className="shrink-0 text-sm font-bold text-gray-900">{moneyExact(item.total, orderCurrency)}</p>
                 </div>
               ))}
             </div>
@@ -250,33 +263,38 @@ export default function OrderDetail() {
               </p>
               <div className="flex flex-col gap-1.5 text-sm">
                 <div className="flex justify-between text-gray-500">
-                  <span>Subtotal</span><span>{rupee(order.pricing?.subtotal)}</span>
+                  <span>Subtotal</span><span>{moneyExact(order.pricing?.subtotal, orderCurrency)}</span>
                 </div>
                 {order.pricing?.productDiscount > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>Product Discount</span><span>-{rupee(order.pricing.productDiscount)}</span>
+                    <span>Product Discount</span><span>-{moneyExact(order.pricing.productDiscount, orderCurrency)}</span>
                   </div>
                 )}
                 {order.pricing?.couponDiscount > 0 && (
                   <div className="flex justify-between text-gray-500">
                     <span>Coupon {order.pricing.couponCode ? `(${order.pricing.couponCode})` : ''}</span>
-                    <span>-{rupee(order.pricing.couponDiscount)}</span>
+                    <span>-{moneyExact(order.pricing.couponDiscount, orderCurrency)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-gray-500">
                   <span>Shipping</span>
-                  <span>{order.pricing?.shippingCharge ? rupee(order.pricing.shippingCharge) : 'Free'}</span>
+                  <span>{order.pricing?.shippingCharge ? moneyExact(order.pricing.shippingCharge, orderCurrency) : 'Free'}</span>
                 </div>
                 {order.pricing?.tax > 0 && (
                   <div className="flex justify-between text-gray-500">
-                    <span>Tax</span><span>{rupee(order.pricing.tax)}</span>
+                    <span>Tax</span><span>{moneyExact(order.pricing.tax, orderCurrency)}</span>
+                  </div>
+                )}
+                {order.payment?.feeAmount > 0 && (
+                  <div className="flex justify-between text-gray-500">
+                    <span>PayPal Fee ({order.payment.feePercent}%)</span><span>{moneyExact(order.payment.feeAmount, orderCurrency)}</span>
                   </div>
                 )}
                 <div className="mt-2 flex justify-between border-t border-black/5 pt-2 text-sm font-bold text-gray-900">
-                  <span>Total</span><span>{rupee(order.pricing?.grandTotal)}</span>
+                  <span>Total Payable</span><span>{moneyExact(order.payment?.payableAmount ?? order.pricing?.grandTotal, orderCurrency)}</span>
                 </div>
                 <div className="mt-2 text-xs text-gray-500">
-                  Payment method: <span className="font-medium capitalize">{order.payment?.method === 'cod' ? 'Cash on Delivery' : 'Online'}</span>
+                  Payment method: <span className="font-medium capitalize">{order.payment?.method === 'cod' ? 'Cash on Delivery' : order.payment?.method === 'hold_llc' ? 'Hold LLC' : order.payment?.method === 'paypal' ? 'PayPal' : 'Online'}</span>
                 </div>
               </div>
             </div>

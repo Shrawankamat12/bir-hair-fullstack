@@ -66,6 +66,11 @@ export default function Shop() {
     if (fromUrl) setCat(fromUrl);
   }, [searchParams]);
 
+  useEffect(() => {
+    const fromUrl = searchParams.get('texture');
+    if (fromUrl) setTexture(fromUrl);
+  }, [searchParams]);
+
   function reset() {
     setCat(null); setSubCat(null); setBrand(null); setCollection(null);
     setHairType(null); setTexture(null); setLength(null);

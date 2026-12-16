@@ -16,11 +16,12 @@ import { rupee } from '../lib/format';
 import { BULK_TIERS, getBulkUnitPrice } from '../lib/pricing';
 import { resolveImageUrl } from '../lib/api';
 import { getVideoEmbed } from '../lib/video';
-import { useProduct, useProducts, useProductReviews } from '../hooks/useStoreData';
+import { useProduct, useProducts, useProductReviews, useSiteContent } from '../hooks/useStoreData';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { reviewsApi } from '../lib/resources';
 import { useStore } from '../context/StoreContext';
 import { useCompare } from '../context/CompareContext';
+import { createWhatsAppLink, createWhatsAppShareLink, getWhatsAppDestination } from '../lib/whatsapp';
 
 const DEFAULT_LENGTHS = [14, 18, 22, 26, 30];
 const DEFAULT_COLORS = ['Natural Black', '#1B Natural Black', 'Ombre', 'Custom'];
@@ -29,6 +30,7 @@ const TABS = ['Description', 'Specifications', 'Shipping', 'Reviews'];
 export default function ProductDetail() {
   const { id } = useParams();
   const { product, loading, error, refetch } = useProduct(id);
+  const { siteContent } = useSiteContent();
   const { addToCart, toggleWishlist, isWishlisted, user, showToast, showError } = useStore();
   const { toggleCompare, isComparing } = useCompare();
   const [activeImg, setActiveImg] = useState(0);
@@ -113,6 +115,10 @@ export default function ProductDetail() {
   // additionally catches a "file" video whose URL 404s/fails to load at
   // playback time, so we never leave a broken player on screen.
   const videoEmbed = !videoBroken ? getVideoEmbed(product.video) : null;
+  const productWhatsApp = createWhatsAppLink(
+    getWhatsAppDestination(siteContent, 'product'),
+    `Hello, I have a question about ${product.name}.`,
+  );
 
   // Real product gallery first (admin-uploaded), topped up with related-product imagery only
   // if the catalog entry doesn't have enough images of its own yet.
@@ -314,6 +320,14 @@ export default function ProductDetail() {
                 <FiHeart />
               </button>
             </div>
+            {productWhatsApp && (
+              <a className="btn btn-outline on-light mt-3 w-full" href={productWhatsApp} target="_blank" rel="noopener noreferrer">
+                Ask about this product on WhatsApp
+              </a>
+            )}
+            <a className="mt-3 inline-flex text-sm font-semibold text-[#1f9d55] underline" href={createWhatsAppShareLink(product.name, window.location.href)} target="_blank" rel="noopener noreferrer">
+              Share product on WhatsApp
+            </a>
 
             <label className="pdp-compare-toggle mt-2 block">
               <input type="checkbox" checked={isComparing(product.id)} onChange={() => toggleCompare(product)} />

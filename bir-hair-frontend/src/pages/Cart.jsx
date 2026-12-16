@@ -4,8 +4,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FiMinus, FiPlus, FiTrash2, FiShoppingBag, FiLock, FiTruck, FiRefreshCw, FiTag, FiArrowLeft } from 'react-icons/fi';
 import PageHeader from '../components/PageHeader';
 import { useStore } from '../context/StoreContext';
-import { rupee } from '../lib/format';
+import { formatCatalogAmount } from '../lib/format';
 import { resolveImageUrl } from '../lib/api';
+import { useSiteContent } from '../hooks/useStoreData';
+import { createWhatsAppLink, getWhatsAppDestination } from '../lib/whatsapp';
 
 export default function Cart() {
   const {
@@ -15,6 +17,7 @@ export default function Cart() {
   const [coupon, setCoupon] = useState('');
   const [applying, setApplying] = useState(false);
   const navigate = useNavigate();
+  const { siteContent } = useSiteContent();
 
   const discount = cartMrpTotal - cartSubtotal;
   const couponDiscount = appliedCoupon?.discount || 0;
@@ -22,6 +25,10 @@ export default function Cart() {
   const taxableAmount = Math.max(0, netSubtotal - couponDiscount);
   const tax = getTax(taxableAmount);
   const total = taxableAmount + shipping + tax;
+  const whatsappOrder = createWhatsAppLink(
+    getWhatsAppDestination(siteContent, 'checkout'),
+    `Hello, I would like to place an order:\n${cart.map((item) => `${item.name}${item.length ? ` (${item.length}")` : ''} — quantity ${item.qty}`).join('\n')}\nCart subtotal: ${formatCatalogAmount(netSubtotal, settings)}\nPlease contact me about completing this order.`,
+  );
 
   async function handleApply() {
     if (!coupon.trim()) return;
@@ -118,9 +125,9 @@ export default function Cart() {
 
                         {/* Price sits with the info now, not pinned to the far edge */}
                         <div className="mb-3 flex items-center justify-center gap-2 sm:justify-start">
-                          <span className="text-base font-bold text-gray-900">{rupee(item.price * item.qty)}</span>
+                          <span className="text-base font-bold text-gray-900">{formatCatalogAmount(item.price * item.qty, settings)}</span>
                           {item.mrp > item.price && (
-                            <span className="text-xs text-gray-400 line-through">{rupee(item.mrp * item.qty)}</span>
+                            <span className="text-xs text-gray-400 line-through">{formatCatalogAmount(item.mrp * item.qty, settings)}</span>
                           )}
                         </div>
 
@@ -188,7 +195,7 @@ export default function Cart() {
 
                 {appliedCoupon && (
                   <p className="mb-4 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
-                    {appliedCoupon.code} applied — −{rupee(appliedCoupon.discount)}
+                    {appliedCoupon.code} applied — −{formatCatalogAmount(appliedCoupon.discount, settings)}
                     <button
                       onClick={() => { clearCoupon(); setCoupon(''); }}
                       className="ml-auto text-green-700/70 underline hover:text-green-800"
@@ -201,42 +208,48 @@ export default function Cart() {
                 <div className="space-y-2.5 border-t border-black/5 pt-4 text-sm">
                   <div className="flex justify-between text-gray-600">
                     <span>Subtotal</span>
-                    <span>{rupee(cartSubtotal)}</span>
+                    <span>{formatCatalogAmount(cartSubtotal, settings)}</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between text-[#ef6c9d]">
                       <span>Bundle Savings</span>
-                      <span>−{rupee(discount)}</span>
+                      <span>−{formatCatalogAmount(discount, settings)}</span>
                     </div>
                   )}
                   {cartBulkDiscount > 0 && (
                     <div className="flex justify-between text-[#ef6c9d]">
                       <span>Bulk Discount</span>
-                      <span>−{rupee(cartBulkDiscount)}</span>
+                      <span>−{formatCatalogAmount(cartBulkDiscount, settings)}</span>
                     </div>
                   )}
                   {appliedCoupon && (
                     <div className="flex justify-between text-[#ef6c9d]">
                       <span>Coupon ({appliedCoupon.code})</span>
-                      <span>−{rupee(couponDiscount)}</span>
+                      <span>−{formatCatalogAmount(couponDiscount, settings)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-gray-600">
                     <span>Shipping</span>
-                    <span>{shipping === 0 ? 'Free' : rupee(shipping)}</span>
+                    <span>{shipping === 0 ? 'Free' : formatCatalogAmount(shipping, settings)}</span>
                   </div>
                   {tax > 0 && (
                     <div className="flex justify-between text-gray-600">
                       <span>{settings.taxLabel || 'Tax'} ({settings.taxRate}%)</span>
-                      <span>{rupee(tax)}</span>
+                      <span>{formatCatalogAmount(tax, settings)}</span>
                     </div>
                   )}
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-black/5 pt-4">
                   <span className="font-serif text-base font-bold text-gray-900">Total</span>
-                  <span className="font-serif text-xl font-bold text-gray-900">{rupee(total)}</span>
+                  <span className="font-serif text-xl font-bold text-gray-900">{formatCatalogAmount(total, settings)}</span>
                 </div>
+
+                {whatsappOrder && (
+                  <a href={whatsappOrder} target="_blank" rel="noopener noreferrer" className="mt-4 flex w-full items-center justify-center rounded-full border border-[#1f9d55] px-5 py-3 text-sm font-semibold text-[#1f9d55] transition-colors hover:bg-[#f1fff6]">
+                    Place order via WhatsApp
+                  </a>
+                )}
 
                 <button
                   onClick={() => navigate('/checkout')}

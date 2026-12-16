@@ -6,6 +6,7 @@ const blogSchema = new mongoose.Schema({
   category: { type: String },       // Hair Care, Education, Wholesale, Company
   excerpt: { type: String },
   content: { type: String },
+  externalUrl: { type: String, trim: true, default: '' },
   image: { type: String },
   author: { type: String, default: 'B.I.R Hair Team' },
   isPublished: { type: Boolean, default: true },

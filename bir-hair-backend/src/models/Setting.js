@@ -17,6 +17,14 @@ const settingSchema = new mongoose.Schema({
   // Payment
   paymentGateway: { type: String, default: 'Bluevine Payment Link' },
   bluevinePaymentLink: String,
+  paypalPaymentLink: { type: String, default: 'https://paypal.me/Blessinghairexports' },
+  paypalFeePercent: { type: Number, min: 0, max: 100, default: 8.5 },
+  paypalEnabled: { type: Boolean, default: true },
+  holdLlcPaymentLink: { type: String, default: 'https://pay.airwallex.com/ushho1iz3key' },
+  holdLlcEnabled: { type: Boolean, default: true },
+  catalogCurrency: { type: String, enum: ['INR', 'USD'], default: 'INR', trim: true, uppercase: true },
+  checkoutCurrency: { type: String, enum: ['INR', 'USD'], default: 'USD', trim: true, uppercase: true },
+  catalogToCheckoutRate: { type: Number, min: 0, default: null },
   codEnabled: { type: Boolean, default: true },
   // Tax
   taxRate: { type: Number, default: 0 }, taxLabel: { type: String, default: 'GST' },

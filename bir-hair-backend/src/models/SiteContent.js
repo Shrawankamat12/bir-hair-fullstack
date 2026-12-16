@@ -25,6 +25,11 @@ const heroSlideSchema = new mongoose.Schema({
   enabled: { type: Boolean, default: true },
 }, { _id: false });
 
+const businessTextSchema = new mongoose.Schema({
+  title: { type: String, default: '', trim: true },
+  description: { type: String, default: '', trim: true },
+}, { _id: false });
+
 const siteContentSchema = new mongoose.Schema({
   // ---------------- HOME PAGE ----------------
   hero: {
@@ -99,7 +104,15 @@ const siteContentSchema = new mongoose.Schema({
   },
 
   beforeAfter: {
-    type: [{ title: String, tag: String, beforeImage: String, afterImage: String, _id: false }],
+    type: [{
+      title: String,
+      tag: String,
+      beforeImage: String,
+      afterImage: String,
+      beforeVideo: String,
+      afterVideo: String,
+      _id: false,
+    }],
     default: [],
   },
 
@@ -109,6 +122,127 @@ const siteContentSchema = new mongoose.Schema({
   },
 
   videoReviews: { type: [String], default: [] },
+  videoReviewLinks: {
+    instagram: { type: String, default: '' },
+    facebook: { type: String, default: '' },
+    tiktok: { type: String, default: '' },
+    pinterest: { type: String, default: '' },
+  },
+  reels: {
+    type: [{
+      title: { type: String, default: '', trim: true },
+      caption: { type: String, default: '', trim: true },
+      videoUrl: { type: String, default: '', trim: true },
+      thumbnailUrl: { type: String, default: '', trim: true },
+      shareUrl: { type: String, default: '', trim: true },
+      enabled: { type: Boolean, default: true },
+      _id: false,
+    }],
+    default: [],
+  },
+
+  aboutPage: {
+    title: { type: String, default: '' },
+    introduction: { type: String, default: '' },
+    paragraphs: { type: [String], default: [] },
+    images: { type: [String], default: [] },
+  },
+
+  wholesalePage: {
+    heading: { type: String, default: 'Start Your Own Business' },
+    description: { type: String, default: 'Begin with just 20 to 30 bundles. We support women entrepreneurs in building their own brands.' },
+    shippingHeading: { type: String, default: 'Worldwide Shipping & Support' },
+    shippingDescription: { type: String, default: 'Dedicated assistance with product selection, orders and international shipping.' },
+    moqItems: {
+      type: [{
+        product: { type: String, trim: true },
+        moq: { type: String, trim: true },
+        leadTime: { type: String, trim: true },
+        _id: false,
+      }],
+      default: [
+        { product: 'Raw Bundles', moq: '20 Bundles', leadTime: '2 Days' },
+        { product: 'Frontal & Closure', moq: '5–6 Pieces', leadTime: '7 Days' },
+        { product: 'Wigs', moq: '5 Pieces', leadTime: '7–10 Days' },
+      ],
+    },
+  },
+
+  dropshippingPage: {
+    heading: { type: String, default: 'Global Dropshipping' },
+    introduction: {
+      type: String,
+      default: 'B.I.R Hair Factory India offers a dropshipping solution for hair businesses that want to sell under their own brand while the factory handles hair supply, preparation and order fulfilment.',
+    },
+    fulfilmentProcess: {
+      type: [businessTextSchema],
+      default: [
+        { title: 'You receive an order.', description: "You collect your customer's order and shipping details." },
+        { title: 'You send us the details.', description: 'You share the product and branding instructions with us.' },
+        { title: 'We prepare the order.', description: 'We use B.I.R Hair and your agreed branding materials.' },
+        { title: 'We ship the order.', description: 'We dispatch the finished order directly to your customer.' },
+      ],
+    },
+    worldwideShipping: {
+      type: String,
+      default: 'Courier charges are separate and depend on the destination, parcel weight and shipping service selected.',
+    },
+    productPreparation: {
+      type: String,
+      default: 'B.I.R Hair Factory India supplies the hair and prepares each order using the agreed branding materials. Clients do not need to send hair stock.',
+    },
+    businessBenefits: { type: [businessTextSchema], default: [] },
+    serviceFeeUsd: { type: Number, min: 0, default: 5 },
+    feeExplanation: { type: String, default: 'The dropshipping service fee is not the shipping charge. Shipping and customs charges are separate. Shipping charges depend on destination, parcel and selected service.' },
+    shippingAfterOrders: { type: Number, min: 0, default: 10 },
+    shippingRateUsd: { type: Number, min: 0, default: 40 },
+    shippingWeightKg: { type: Number, min: 0.01, default: 0.5 },
+    importantNotes: {
+      type: [String],
+      default: [
+        'The client must provide accurate customer and shipping information.',
+        'Branding and customization follow the specifications agreed with the client.',
+        'Shipping and customs must comply with carrier and destination-country requirements.',
+      ],
+    },
+    brandingOptions: {
+      type: [businessTextSchema],
+      default: [
+        {
+          title: 'Option 1 – You provide your branding materials',
+          description: 'You provide your branding materials and accurate order and shipping details. B.I.R Hair Factory India prepares the order using the supplied materials.',
+        },
+        {
+          title: 'Option 2 – We arrange your branding materials',
+          description: 'B.I.R Hair Factory India arranges branding materials based on your specifications. Applicable branding and material costs will be communicated clearly.',
+        },
+      ],
+    },
+  },
+
+  additionalBusinessPage: {
+    title: { type: String, default: '' },
+    routeSlug: { type: String, default: '' },
+    introduction: { type: String, default: '' },
+    sections: { type: [businessTextSchema], default: [] },
+    enabled: { type: Boolean, default: false },
+  },
+
+  whatsappNumbers: {
+    default: { type: String, default: '' },
+    home: { type: String, default: '' },
+    product: { type: String, default: '' },
+    checkout: { type: String, default: '' },
+    order: { type: String, default: '' },
+    wholesale: { type: String, default: '' },
+    dropshipping: { type: String, default: '' },
+    additionalBusiness: { type: String, default: '' },
+    about: { type: String, default: '' },
+    contact: { type: String, default: '' },
+    factory: { type: String, default: '' },
+    journal: { type: String, default: '' },
+    faq: { type: String, default: '' },
+  },
 
   couponBanner: {
     enabled: { type: Boolean, default: true },

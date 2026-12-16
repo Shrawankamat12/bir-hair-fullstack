@@ -23,7 +23,7 @@ exports.createOrderRules = [
   body('billingAddress.pincode').if(body('billingAddress').exists()).trim().notEmpty().withMessage('Billing pincode is required'),
 
   body('shippingMethod').optional().isIn(['standard', 'express']).withMessage('Invalid shipping method'),
-  body('paymentMethod').optional().isIn(['online', 'cod']).withMessage('Invalid payment method'),
+  body('paymentMethod').optional().isIn(['online', 'paypal', 'hold_llc', 'cod']).withMessage('Invalid payment method'),
   body('couponCode').optional().trim(),
   body('couponDiscount').optional().isFloat({ min: 0 }).withMessage('Coupon discount must be a positive number'),
   body('orderSource').optional().isIn(['Website', 'Admin', 'Mobile']).withMessage('Invalid order source'),
@@ -47,7 +47,7 @@ exports.updateOrderStatusRules = [
     .withMessage('Invalid order status'),
   body('paymentStatus')
     .optional()
-    .isIn(['pending', 'paid', 'failed', 'refunded', 'partially_refunded'])
+    .isIn(['pending', 'awaiting_verification', 'paid', 'failed', 'refunded', 'partially_refunded'])
     .withMessage('Invalid payment status'),
   body('trackingNumber').optional().trim(),
   body('note').optional().trim(),

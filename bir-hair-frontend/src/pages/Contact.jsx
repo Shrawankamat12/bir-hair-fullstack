@@ -1,325 +1,81 @@
 import { useState } from 'react';
+import { FaWhatsapp } from 'react-icons/fa';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
-import { contactApi } from '../lib/resources';
 import { useStore } from '../context/StoreContext';
 import { useSiteContent } from '../hooks/useStoreData';
+import { contactApi } from '../lib/resources';
+import { createWhatsAppLink, getWhatsAppDestination } from '../lib/whatsapp';
 
-const emptyForm = { name: '', email: '', subject: '', message: '' };
-
-// Same fallbacks Footer.jsx uses — shown until Website Content -> Footer
-// loads (or if the admin hasn't customised it yet).
-const DEFAULT_ADDRESS =
-  '71/7 A-18, Rama Road, Kirti Nagar Industrial Area, Opposite Kirti Nagar Metro Station, New Delhi - 110015, Delhi, India';
-const DEFAULT_PHONES = ['+91 9217411126', '+91 9999274990', '+91 9958871126'];
-const DEFAULT_EMAIL = 'birhairfactory@gmail.com';
-
-const GOLD = '#c9a15a';
-const BROWN = '#4a2c2a';
-
-function IconBadge({ children }) {
-  return (
-    <span
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 42,
-        height: 42,
-        minWidth: 42,
-        borderRadius: '50%',
-        background: `linear-gradient(135deg, ${GOLD}, #e6c98a)`,
-        color: '#fff',
-        fontSize: '1.15rem',
-        boxShadow: '0 4px 10px rgba(201,161,90,0.35)',
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function InfoCard({ icon, title, children }) {
-  return (
-    <div
-      className="card"
-      style={{
-        display: 'flex',
-        gap: 16,
-        alignItems: 'flex-start',
-        padding: '20px 22px',
-        marginBottom: 16,
-        borderRadius: 16,
-        border: `1px solid rgba(201,161,90,0.18)`,
-        boxShadow: '0 6px 20px rgba(74,44,42,0.06)',
-        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-      }}
-    >
-      <IconBadge>{icon}</IconBadge>
-      <div style={{ flex: 1 }}>
-        <h4 style={{ margin: '2px 0 6px', color: BROWN, fontSize: '1rem' }}>{title}</h4>
-        <div style={{ color: 'rgba(74,44,42,0.75)', lineHeight: 1.7, fontSize: '0.92rem' }}>
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <label
-        style={{
-          display: 'block',
-          fontSize: '0.78rem',
-          fontWeight: 600,
-          letterSpacing: '0.03em',
-          textTransform: 'uppercase',
-          color: 'rgba(74,44,42,0.6)',
-          marginBottom: 6,
-        }}
-      >
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
+const EMPTY_FORM = { name: '', email: '', phone: '', subject: '', message: '' };
 
 export default function Contact() {
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const { showError } = useStore();
-  const { siteContent: sc } = useSiteContent();
+  const { siteContent } = useSiteContent();
+  const footer = siteContent?.footer || {};
+  const phone = footer.phones?.[0] || '';
+  const email = footer.email || '';
+  const whatsapp = createWhatsAppLink(getWhatsAppDestination(siteContent, 'contact'), 'Hello, I would like to contact B.I.R Hair Factory India.');
 
-  const footer = sc?.footer || {};
-  const address = footer.address || DEFAULT_ADDRESS;
-  const phones = footer.phones?.length ? footer.phones : DEFAULT_PHONES;
-  const email = footer.email || DEFAULT_EMAIL;
-  const mapQuery = encodeURIComponent(address);
+  const setField = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+  };
 
-  function field(key) {
-    return { value: form[key], onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })) };
-  }
-
-  async function onSubmit(e) {
-    e.preventDefault();
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     try {
       await contactApi.submit(form);
       setSent(true);
-      setForm(emptyForm);
-    } catch (err) {
-      showError(err, 'Could not send your message — please try again');
+      setForm(EMPTY_FORM);
+    } catch (error) {
+      showError(error, 'Could not send your message. Please try again.');
     } finally {
       setSubmitting(false);
     }
   }
 
-  const inputStyle = {
-    width: '100%',
-    boxSizing: 'border-box',
-    padding: '12px 14px',
-    borderRadius: 10,
-  };
-
   return (
     <>
-      <PageHeader
-        crumbs={[{ label: 'Contact' }]}
-        title="Contact Us"
-        lede="Questions about an order, a bulk enquiry, or just want to say hello — we're here."
-      />
+      <PageHeader crumbs={[{ label: 'Contact' }]} title="Contact B.I.R Hair Factory India" lede="Send our team a message and we will get back to you." />
       <Reveal as="section" className="section">
-        <div
-          className="container contact-layout"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)',
-            gap: 32,
-            alignItems: 'stretch',
-          }}
-        >
-          {/* LEFT: info + map */}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <InfoCard icon="📍" title="Factory Address">
-              {address}
-            </InfoCard>
-
-            <InfoCard icon="📞" title="Phone &amp; Email">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {phones.map((phone) => (
-                  <a
-                    key={phone}
-                    href={`tel:${phone.replace(/[^\d+]/g, '')}`}
-                    className="footer-contact-link"
-                  >
-                    {phone}
-                  </a>
-                ))}
-                <a href={`mailto:${email}`} className="footer-contact-link">
-                  {email}
-                </a>
-              </div>
-            </InfoCard>
-
-            <InfoCard icon="🕒" title="Business Hours">
-              Monday – Saturday, 9:30 AM – 7:00 PM IST
-              <br />
-              Closed on national holidays
-            </InfoCard>
-
-            <a
-              href="https://wa.me/919217411126"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                padding: '14px 20px',
-                borderRadius: 12,
-                background: 'linear-gradient(135deg, #25D366, #1ebe5b)',
-                color: '#fff',
-                fontWeight: 600,
-                textDecoration: 'none',
-                boxShadow: '0 8px 20px rgba(37,211,102,0.3)',
-                marginBottom: 20,
-              }}
-            >
-              💬 Chat on WhatsApp
-            </a>
-
-            <div
-              style={{
-                flex: 1,
-                minHeight: 220,
-                overflow: 'hidden',
-                borderRadius: 16,
-                border: `1px solid rgba(201,161,90,0.18)`,
-                boxShadow: '0 6px 20px rgba(74,44,42,0.08)',
-              }}
-            >
-              <iframe
-                title="B.I.R Hair India Factory Location"
-                src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
-                width="100%"
-                height="100%"
-                style={{ border: 0, display: 'block', minHeight: 220 }}
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+        <div className="container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="card flex flex-col gap-5 p-7">
+            <div>
+              <span className="eyebrow">Get in touch</span>
+              <h2 className="section-title mt-2">We’re here to help</h2>
             </div>
-          </div>
-
-          {/* RIGHT: form */}
-          <div
-            className="card"
-            style={{
-              padding: 36,
-              borderRadius: 20,
-              border: `1px solid rgba(201,161,90,0.18)`,
-              boxShadow: '0 10px 30px rgba(74,44,42,0.08)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {sent ? (
-              <div
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  gap: 14,
-                }}
-              >
-                <span
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: '50%',
-                    background: `linear-gradient(135deg, ${GOLD}, #e6c98a)`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.8rem',
-                    color: '#fff',
-                    boxShadow: '0 8px 20px rgba(201,161,90,0.35)',
-                  }}
-                >
-                  ✓
-                </span>
-                <h3 style={{ margin: 0, color: BROWN }}>Message sent!</h3>
-                <p style={{ color: 'rgba(74,44,42,0.7)', maxWidth: 320 }}>
-                  Thanks for reaching out — we reply within one business day.
-                </p>
-                <button
-                  className="btn btn-outline on-light btn-sm"
-                  style={{ marginTop: 6 }}
-                  onClick={() => setSent(false)}
-                >
-                  Send Another Message
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                <h3 style={{ marginBottom: 4, color: BROWN }}>Send a Message</h3>
-                <p style={{ fontSize: '0.88rem', color: 'rgba(74,44,42,0.55)', marginBottom: 24 }}>
-                  We reply within one business day.
-                </p>
-
-                <Field label="Full Name">
-                  <input style={inputStyle} placeholder="Enter your full name" required {...field('name')} />
-                </Field>
-
-                <Field label="Email Address">
-                  <input
-                    style={inputStyle}
-                    type="email"
-                    placeholder="you@example.com"
-                    required
-                    {...field('email')}
-                  />
-                </Field>
-
-                <Field label="Subject">
-                  <input style={inputStyle} placeholder="What's this about?" {...field('subject')} />
-                </Field>
-
-                <Field label="Message">
-                  <textarea
-                    style={{ ...inputStyle, resize: 'vertical' }}
-                    rows="6"
-                    placeholder="Tell us a bit more…"
-                    required
-                    {...field('message')}
-                  />
-                </Field>
-
-                <button
-                  type="submit"
-                  className="btn btn-gold"
-                  style={{
-                    marginTop: 10,
-                    padding: '14px 20px',
-                    borderRadius: 12,
-                    fontWeight: 600,
-                    letterSpacing: '0.02em',
-                  }}
-                  disabled={submitting}
-                >
-                  {submitting ? 'Sending…' : 'Send Message'}
-                </button>
-              </form>
+            {email && <p><strong>Email</strong><br /><a className="footer-contact-link" href={`mailto:${email}`}>{email}</a></p>}
+            {phone && <p><strong>Phone</strong><br /><a className="footer-contact-link" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a></p>}
+            {footer.address && <p><strong>Factory address</strong><br />{footer.address}</p>}
+            {whatsapp && (
+              <a className="btn btn-outline on-light btn-sm w-fit" href={whatsapp} target="_blank" rel="noopener noreferrer">
+                <FaWhatsapp /> Message us on WhatsApp
+              </a>
             )}
           </div>
+
+          {sent ? (
+            <div className="card p-7" role="status">
+              <h2 className="section-title">Thank you for reaching out</h2>
+              <p>Your message has been received.</p>
+              <button type="button" className="btn btn-outline on-light btn-sm mt-4" onClick={() => setSent(false)}>Send another message</button>
+            </div>
+          ) : (
+            <form className="contact-form card flex flex-col gap-4 p-7" onSubmit={onSubmit}>
+              <h2 className="section-title">Send us a message</h2>
+              <input aria-label="Name" autoComplete="name" placeholder="Name" required value={form.name} onChange={setField('name')} />
+              <input aria-label="Email" autoComplete="email" type="email" placeholder="Email" required value={form.email} onChange={setField('email')} />
+              <input aria-label="Phone" autoComplete="tel" type="tel" placeholder="Phone (optional)" value={form.phone} onChange={setField('phone')} />
+              <input aria-label="Subject" placeholder="Subject (optional)" value={form.subject} onChange={setField('subject')} />
+              <textarea aria-label="Message" rows="6" placeholder="How can we help?" required value={form.message} onChange={setField('message')} />
+              <button type="submit" className="btn btn-gold" disabled={submitting}>{submitting ? 'Sending…' : 'Send Message'}</button>
+            </form>
+          )}
         </div>
       </Reveal>
     </>

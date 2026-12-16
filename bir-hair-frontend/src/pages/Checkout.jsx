@@ -15,10 +15,13 @@ import {
 
 import PageHeader from '../components/PageHeader';
 import { useStore } from '../context/StoreContext';
-import { rupee } from '../lib/format';
+import { moneyExact } from '../lib/format';
 import { ordersApi, paymentsApi } from '../lib/resources';
+import { calcPaymentBreakdown, prettyLink } from '../lib/payment';
 import { getBulkDiscountPerUnit } from '../lib/pricing';
 import { resolveImageUrl } from '../lib/api';
+import { useSiteContent } from '../hooks/useStoreData';
+import { createWhatsAppLink, getWhatsAppDestination } from '../lib/whatsapp';
 
 const STEPS = [
   {
@@ -40,30 +43,26 @@ const STEPS = [
 ];
 
 /*
- * Payment options shown on YOUR checkout page.
+ * Payment options are built from the live admin config (GET /payments/options):
+ * PayPal and Hold LLC (Airwallex) are external USD payment links; Cash on Delivery
+ * appears only if enabled in Settings. Links, fee % and currency are never hardcoded.
  *
- * "online" = Bluevine Payment Link. After placing the order, the
- * customer is redirected to a fixed Bluevine payment page to pay
- * manually. There is no embedded checkout widget anymore — the order
- * is created with payment status "pending" and stays that way until
- * an admin manually marks it Paid once the payment is confirmed.
- *
- * COD is handled by our store and needs no online payment step.
+ * Link-based methods can't be confirmed automatically, so the order is created as
+ * "pending" and an admin marks it Paid after verifying the payment.
  */
-const PAYMENT_OPTIONS = [
-  {
-    id: 'online',
-    title: 'Pay Online (Bluevine)',
-    sub: 'Pay securely via our Bluevine Payment Link',
-    icon: FiCreditCard,
-  },
-  {
-    id: 'cod',
-    title: 'Cash on Delivery',
-    sub: 'Pay when your order arrives',
-    icon: FiPackage,
-  },
-];
+const METHOD_META = {
+  paypal: { icon: FiCreditCard, title: 'PayPal', sub: (m) => `Pay in USD via PayPal · ${m.feePercent}% PayPal fee applies` },
+  hold_llc: { icon: FiCreditCard, title: 'Hold LLC', sub: () => 'Pay in USD via Airwallex secure payment link' },
+};
+
+function buildPaymentOptions(config) {
+  if (!config || !config.currencyConfigured) return [];
+  const list = (config.methods || [])
+    .filter((m) => m.enabled && METHOD_META[m.id])
+    .map((m) => ({ id: m.id, title: METHOD_META[m.id].title, sub: METHOD_META[m.id].sub(m), icon: METHOD_META[m.id].icon, link: m.link, feePercent: m.feePercent || 0 }));
+  if (config.codEnabled) list.push({ id: 'cod', title: 'Cash on Delivery', sub: 'Pay when your order arrives', icon: FiPackage, link: '', feePercent: 0 });
+  return list;
+}
 
 const emptyAddress = {
   fullName: '',
@@ -94,6 +93,11 @@ export default function Checkout() {
   } = useStore();
 
   const navigate = useNavigate();
+  const { siteContent } = useSiteContent();
+  const checkoutWhatsApp = createWhatsAppLink(
+    getWhatsAppDestination(siteContent, 'checkout'),
+    'Hello, I need help with checkout.',
+  );
 
   const [step, setStep] = useState(0);
 
@@ -101,7 +105,10 @@ export default function Checkout() {
 
   const [shipMethod, setShipMethod] = useState('standard');
 
-  const [payMethod, setPayMethod] = useState('online');
+  const [payMethod, setPayMethod] = useState('');
+
+  const [payConfig, setPayConfig] = useState(null);
+  const [payConfigError, setPayConfigError] = useState('');
 
   const [placing, setPlacing] = useState(false);
 
@@ -110,6 +117,35 @@ export default function Checkout() {
   const [selectedSavedId, setSelectedSavedId] = useState(null);
 
   const [showNewForm, setShowNewForm] = useState(false);
+
+  /*
+   * Load live payment options (links, PayPal fee %, currency) from the backend.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    paymentsApi
+      .options()
+      .then((res) => {
+        if (cancelled) return;
+        setPayConfig(res.data);
+        const options = buildPaymentOptions(res.data);
+        setPayMethod((current) => (options.some((o) => o.id === current) ? current : options[0]?.id || ''));
+      })
+      .catch(() => !cancelled && setPayConfigError('Could not load payment options. Please refresh the page.'));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const paymentOptions = buildPaymentOptions(payConfig);
+  const selectedOption = paymentOptions.find((o) => o.id === payMethod);
+  const currencyConfigured = payConfig?.currencyConfigured === true;
+  const conversionRate = Number(payConfig?.conversionRate || 0);
+  const checkoutMoney = (amount) => (
+    currencyConfigured
+      ? moneyExact(Number(amount) * conversionRate, payConfig.currency || 'USD')
+      : '—'
+  );
 
   /*
    * Saved addresses
@@ -179,6 +215,17 @@ export default function Checkout() {
   const total = taxableAmount + shippingCost + taxAmount;
 
   /*
+   * PayPal fee (percentage comes from admin Settings). Order amount, fee and
+   * payable amount are shown separately; the backend recalculates the same
+   * figures when the order is created.
+   */
+  const breakdown = calcPaymentBreakdown(
+    currencyConfigured ? total * conversionRate : 0,
+    selectedOption?.feePercent || 0
+  );
+  const payable = breakdown.payableAmount;
+
+  /*
    * Update address field.
    */
   function updateField(field, value) {
@@ -204,11 +251,16 @@ export default function Checkout() {
 
   /*
    * Create order. For "online" payment, redirect the customer to the
-   * Bluevine Payment Link afterwards — order stays pending/unpaid until
+   * payment link page afterwards — order stays pending/unpaid until
    * an admin confirms the payment manually.
    */
   async function placeOrder() {
     if (placing) return;
+
+    if (!selectedOption) {
+      setFormError(payConfig?.configurationMessage || 'Please select an available payment method.');
+      return;
+    }
 
     setPlacing(true);
     setFormError('');
@@ -341,21 +393,10 @@ export default function Checkout() {
       }
 
       /*
-       * ONLINE PAYMENT (Bluevine Payment Link)
-       *
-       * Fetch the configured payment link from the backend and send the
-       * customer to the order-confirmation page, which shows a "Pay Now"
-       * button/instructions pointing at that link. The order remains
-       * "Pending / Unpaid" until an admin marks it Paid manually.
+       * PayPal / Hold LLC — the order is saved as pending. The confirmation page
+       * shows the payment link and exact amounts; nothing is marked paid until
+       * an admin verifies the payment.
        */
-      const { data: status } = await paymentsApi.status();
-
-      if (!status.configured) {
-        throw new Error(
-          'Online payment is not configured yet. Please choose Cash on Delivery.'
-        );
-      }
-
       clearCart();
 
       clearCoupon();
@@ -363,9 +404,7 @@ export default function Checkout() {
       navigate('/order-confirmation', {
         state: {
           orderNumber: order.orderNumber,
-          paymentMethod: 'online',
-          paymentLink: status.paymentLink,
-          amount: total,
+          paymentMethod: payMethod,
         },
       });
     } catch (err) {
@@ -836,7 +875,7 @@ export default function Checkout() {
                             />
 
                             <Field
-                              placeholder="PIN Code"
+                              placeholder="ZIP / Postal Code"
                               value={
                                 address.pincode
                               }
@@ -888,7 +927,7 @@ export default function Checkout() {
                           sub={`3–6 business days · ${
                             getShippingCharge('standard') === 0
                               ? 'Free'
-                              : rupee(getShippingCharge('standard'))
+                              : checkoutMoney(getShippingCharge('standard'))
                           }`}
                           icon={FiTruck}
                         />
@@ -904,7 +943,7 @@ export default function Checkout() {
                             )
                           }
                           title="Express Shipping"
-                          sub={`1–2 business days · ${rupee(
+                          sub={`1–2 business days · ${checkoutMoney(
                             getShippingCharge('express')
                           )}`}
                           icon={FiPackage}
@@ -933,35 +972,76 @@ export default function Checkout() {
 
                         <div className="flex flex-col gap-3">
 
-                          {PAYMENT_OPTIONS.map(
+                          {paymentOptions.map(
                             (option) => (
                               <RadioCard
                                 key={option.id}
-                                active={
-                                  payMethod ===
-                                  option.id
-                                }
-                                onClick={() =>
-                                  setPayMethod(
-                                    option.id
-                                  )
-                                }
-                                title={
-                                  option.title
-                                }
-                                sub={
-                                  option.sub
-                                }
-                                icon={
-                                  option.icon
-                                }
+                                active={payMethod === option.id}
+                                onClick={() => setPayMethod(option.id)}
+                                title={option.title}
+                                sub={option.sub}
+                                icon={option.icon}
                               />
                             )
                           )}
 
                         </div>
 
-                        {payMethod !== 'cod' && (
+                        {payConfigError && (
+                          <p className="mt-3 text-xs font-medium text-[#c81e5c]">{payConfigError}</p>
+                        )}
+
+                        {!payConfigError && payConfig && paymentOptions.length === 0 && (
+                          <p className="mt-3 text-xs font-medium text-[#c81e5c]">
+                            {payConfig.configurationMessage || 'No payment methods are available right now. Please contact us to place your order.'}
+                          </p>
+                        )}
+
+                        {!payConfig && !payConfigError && (
+                          <p className="mt-3 text-xs text-gray-400">Loading payment options…</p>
+                        )}
+                        {checkoutWhatsApp && (
+                          <a className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#1f9d55] hover:underline" href={checkoutWhatsApp} target="_blank" rel="noopener noreferrer">
+                            Need help? Contact us on WhatsApp
+                          </a>
+                        )}
+
+                        {selectedOption && selectedOption.id !== 'cod' && (
+                          <div className="mt-4 rounded-xl border border-[#f8b4ca] bg-[#fff5f8] p-4 text-sm">
+                            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                              Payment Breakdown ({payConfig?.currency || 'USD'})
+                            </h4>
+
+                            <div className="flex justify-between py-1 text-gray-600">
+                              <span>Order Amount</span>
+                              <span className="font-medium text-gray-900">{moneyExact(breakdown.baseAmount, payConfig?.currency || 'USD')}</span>
+                            </div>
+
+                            {breakdown.feePercent > 0 && (
+                              <div className="flex justify-between py-1 text-gray-600">
+                                <span>PayPal Fee ({breakdown.feePercent}%)</span>
+                                <span className="font-medium text-gray-900">{moneyExact(breakdown.feeAmount, payConfig?.currency || 'USD')}</span>
+                              </div>
+                            )}
+
+                            <div className="mt-1 flex justify-between border-t border-[#f8b4ca]/60 pt-2 font-bold text-gray-900">
+                              <span>Total Payable</span>
+                              <span className="text-[#e22467]">{moneyExact(payable, payConfig?.currency || 'USD')}</span>
+                            </div>
+
+                            {selectedOption.link && (
+                              <p className="mt-3 flex items-center gap-1.5 break-all text-xs text-gray-500">
+                                <FiExternalLink size={12} className="shrink-0 text-[#ef6c9d]" />
+                                {selectedOption.title} payment link:{' '}
+                                <a href={selectedOption.link} target="_blank" rel="noopener noreferrer" className="font-medium text-[#ef6c9d] underline">
+                                  {prettyLink(selectedOption.link)}
+                                </a>
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {selectedOption && selectedOption.id !== 'cod' && (
                           <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#fff5f8] px-3 py-3 text-xs text-gray-500">
 
                             <FiLock
@@ -970,14 +1050,9 @@ export default function Checkout() {
                             />
 
                             <span>
-                              After you place the order,
-                              you'll be taken to our secure
-                              Bluevine Payment Link to complete
-                              your payment.
-                              <br />
-                              Your order will show as{' '}
-                              <strong>Pending / Unpaid</strong>{' '}
-                              until we confirm your payment.
+                              After you place the order you'll see the payment link and your exact
+                              amount to pay. Your order stays{' '}
+                              <strong>Pending</strong> until we verify your payment.
                             </span>
 
                           </div>
@@ -1020,7 +1095,7 @@ export default function Checkout() {
                             </span>
 
                             <span className="shrink-0 font-medium text-gray-900">
-                              {rupee(
+                              {checkoutMoney(
                                 item.price *
                                   item.qty
                               )}
@@ -1031,7 +1106,7 @@ export default function Checkout() {
                         {cartBulkDiscount > 0 && (
                           <div className="flex justify-between py-2.5 text-[#ef6c9d]">
                             <span>Bulk Discount</span>
-                            <span>−{rupee(cartBulkDiscount)}</span>
+                            <span>−{checkoutMoney(cartBulkDiscount)}</span>
                           </div>
                         )}
 
@@ -1048,7 +1123,7 @@ export default function Checkout() {
 
                             <span>
                               −
-                              {rupee(
+                              {checkoutMoney(
                                 discountAmount
                               )}
                             </span>
@@ -1068,7 +1143,7 @@ export default function Checkout() {
                             {shippingCost ===
                             0
                               ? 'Free'
-                              : rupee(
+                              : checkoutMoney(
                                   shippingCost
                                 )}
                           </span>
@@ -1078,7 +1153,7 @@ export default function Checkout() {
                         {taxAmount > 0 && (
                           <div className="flex justify-between py-2.5 text-gray-600">
                             <span>{settings.taxLabel || 'Tax'} ({settings.taxRate}%)</span>
-                            <span className="font-medium text-gray-900">{rupee(taxAmount)}</span>
+                            <span className="font-medium text-gray-900">{checkoutMoney(taxAmount)}</span>
                           </div>
                         )}
 
@@ -1090,11 +1165,7 @@ export default function Checkout() {
 
                           <span className="font-medium text-gray-900">
                             {
-                              PAYMENT_OPTIONS.find(
-                                (option) =>
-                                  option.id ===
-                                  payMethod
-                              )?.title ||
+                              selectedOption?.title ||
                                 payMethod
                             }
                           </span>
@@ -1115,6 +1186,19 @@ export default function Checkout() {
 
                         </div>
 
+                        {breakdown.feeAmount > 0 && (
+                          <>
+                            <div className="flex justify-between py-2.5 text-gray-600">
+                              <span>Order Amount</span>
+                              <span className="font-medium text-gray-900">{moneyExact(breakdown.baseAmount)}</span>
+                            </div>
+                            <div className="flex justify-between py-2.5 text-gray-600">
+                              <span>PayPal Fee ({breakdown.feePercent}%)</span>
+                              <span className="font-medium text-gray-900">{moneyExact(breakdown.feeAmount)}</span>
+                            </div>
+                          </>
+                        )}
+
                         {/* FINAL TOTAL */}
 
                         <div className="flex justify-between pt-4 text-base">
@@ -1124,7 +1208,7 @@ export default function Checkout() {
                           </span>
 
                           <span className="font-bold text-[#e22467]">
-                            {rupee(total)}
+                            {moneyExact(payable)}
                           </span>
 
                         </div>
@@ -1168,7 +1252,8 @@ export default function Checkout() {
                     onClick={next}
                     disabled={
                       placing ||
-                      cart.length === 0
+                      cart.length === 0 ||
+                      (step === STEPS.length - 1 && !selectedOption)
                     }
                     className="rounded-full bg-gradient-to-r from-[#f58bb1] to-[#e22467] px-7 py-2.5 text-sm font-semibold text-white shadow-[0_10px_25px_rgba(226,36,103,0.3)] transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                   >
@@ -1178,7 +1263,7 @@ export default function Checkout() {
                         STEPS.length - 1
                       ? payMethod === 'cod'
                         ? 'Place Order'
-                        : 'Proceed to Payment'
+                        : 'Place Order & Get Payment Link'
                       : 'Continue'}
                   </button>
 
@@ -1230,7 +1315,7 @@ export default function Checkout() {
                     </span>
 
                     <span className="shrink-0 font-medium text-gray-800">
-                      {rupee(
+                      {checkoutMoney(
                         item.price *
                           item.qty
                       )}
@@ -1250,7 +1335,7 @@ export default function Checkout() {
                   </span>
 
                   <span>
-                    {rupee(cartSubtotal)}
+                    {checkoutMoney(cartSubtotal)}
                   </span>
 
                 </div>
@@ -1258,7 +1343,7 @@ export default function Checkout() {
                 {cartBulkDiscount > 0 && (
                   <div className="flex justify-between text-[#ef6c9d]">
                     <span>Bulk Discount</span>
-                    <span>−{rupee(cartBulkDiscount)}</span>
+                    <span>−{checkoutMoney(cartBulkDiscount)}</span>
                   </div>
                 )}
 
@@ -1273,7 +1358,7 @@ export default function Checkout() {
 
                     <span>
                       −
-                      {rupee(
+                      {checkoutMoney(
                         discountAmount
                       )}
                     </span>
@@ -1290,7 +1375,7 @@ export default function Checkout() {
                   <span>
                     {shippingCost === 0
                       ? 'Free'
-                      : rupee(
+                      : checkoutMoney(
                           shippingCost
                         )}
                   </span>
@@ -1300,20 +1385,33 @@ export default function Checkout() {
                 {taxAmount > 0 && (
                   <div className="flex justify-between text-gray-500">
                     <span>{settings.taxLabel || 'Tax'}</span>
-                    <span>{rupee(taxAmount)}</span>
+                    <span>{checkoutMoney(taxAmount)}</span>
                   </div>
                 )}
 
               </div>
 
+              {breakdown.feeAmount > 0 && (
+                <div className="mt-3 space-y-1.5 border-t border-black/5 pt-3 text-xs">
+                  <div className="flex justify-between text-gray-500">
+                    <span>Order Amount</span>
+                    <span>{moneyExact(breakdown.baseAmount, payConfig?.currency || 'USD')}</span>
+                  </div>
+                  <div className="flex justify-between text-gray-500">
+                    <span>PayPal Fee ({breakdown.feePercent}%)</span>
+                    <span>{moneyExact(breakdown.feeAmount, payConfig?.currency || 'USD')}</span>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-3">
 
                 <span className="text-sm font-bold text-gray-900">
-                  Total
+                  {breakdown.feeAmount > 0 ? 'Total Payable' : 'Total'}
                 </span>
 
                 <span className="text-base font-bold text-gray-900">
-                  {rupee(total)}
+                  {moneyExact(payable, payConfig?.currency || 'USD')}
                 </span>
 
               </div>

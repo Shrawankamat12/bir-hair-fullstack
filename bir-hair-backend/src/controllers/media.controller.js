@@ -44,6 +44,18 @@ exports.uploadMedia = asyncHandler(async (req, res) => {
   });
 });
 
+exports.uploadVideo = asyncHandler(async (req, res) => {
+  if (!req.file) throw new AppError('No video uploaded', 400);
+  const localUrl = `/uploads/videos/${req.file.filename}`;
+  const data = await mediaService.save({
+    file: req.file,
+    localUrl,
+    folder: 'videos',
+    userId: req.user?._id,
+  });
+  res.status(201).json({ success: true, data });
+});
+
 exports.deleteMedia = asyncHandler(async (req, res) => {
   await mediaService.remove(req.params.id);
   res.json({

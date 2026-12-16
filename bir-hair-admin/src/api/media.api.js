@@ -9,6 +9,11 @@ const mediaApi = {
     fd.append('folder', folder);
     return api.post('/admin/media', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data.data);
   },
+  uploadVideo: (file) => {
+    const fd = new FormData();
+    fd.append('video', file);
+    return api.post('/admin/media/video', fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data.data);
+  },
   remove: (id) => api.delete(`/admin/media/${id}`).then((r) => r.data),
   folders: () => api.get('/admin/media/folders').then((r) => r.data.data),
 };

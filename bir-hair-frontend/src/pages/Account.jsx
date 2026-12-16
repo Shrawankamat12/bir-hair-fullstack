@@ -20,7 +20,7 @@ import PhotoBlock from '../components/PhotoBlock';
 import { LineSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateBlocks';
 import { useStore } from '../context/StoreContext';
-import { rupee } from '../lib/format';
+import { moneyExact, rupee } from '../lib/format';
 import { authApi, ordersApi, usersApi } from '../lib/resources';
 
 const TABS = [
@@ -225,7 +225,7 @@ export default function Account() {
                           </div>
                           <StatusPill status={o.orderStatus} />
                           <p className="w-24 shrink-0 text-right text-sm font-bold text-gray-900">
-                            {rupee(o.pricing?.grandTotal ?? 0)}
+                            {moneyExact(o.payment?.payableAmount ?? o.pricing?.grandTotal ?? 0, o.pricing?.currency || o.payment?.currency || 'INR')}
                           </p>
                           <FiChevronRight className="shrink-0 text-gray-300 transition-colors group-hover:text-[#ef6c9d]" />
                         </Link>
@@ -245,7 +245,7 @@ export default function Account() {
                         <div>
                           <p className="text-sm font-bold text-gray-900">Order {trackingOrder.orderNumber}</p>
                           <p className="mt-0.5 text-xs text-gray-500">
-                            {rupee(trackingOrder.pricing?.grandTotal ?? 0)} · {trackingOrder.items?.length || 0} item(s)
+                            {moneyExact(trackingOrder.payment?.payableAmount ?? trackingOrder.pricing?.grandTotal ?? 0, trackingOrder.pricing?.currency || trackingOrder.payment?.currency || 'INR')} · {trackingOrder.items?.length || 0} item(s)
                           </p>
                         </div>
                         <StatusPill status={trackingOrder.orderStatus} />

@@ -156,6 +156,7 @@ const orderSchema = new Schema(
       shippingCharge: { type: Number, default: 0, min: 0 },
       tax: { type: Number, default: 0, min: 0 },
       taxRate: { type: Number, default: 0, min: 0 }, // % rate applied, snapshotted for the invoice
+      currency: { type: String, default: 'INR', uppercase: true },
       grandTotal: { type: Number, required: true, min: 0 },
     },
 
@@ -163,19 +164,24 @@ const orderSchema = new Schema(
     payment: {
       method: {
         type: String,
-        // 'online' = Bluevine Payment Link (customer pays manually, admin confirms).
-        enum: ['online', 'cod'],
+        // Link-based methods remain pending until an administrator verifies payment.
+        enum: ['online', 'paypal', 'hold_llc', 'cod'],
         default: 'online',
       },
       status: {
         type: String,
-        enum: ['pending', 'paid', 'failed', 'refunded', 'partially_refunded'],
+        enum: ['pending', 'awaiting_verification', 'paid', 'failed', 'refunded', 'partially_refunded'],
         default: 'pending',
         index: true,
       },
       transactionId: { type: String },
-      // Set manually by an admin (e.g. Bluevine reference no.) when confirming payment.
       paymentReference: { type: String },
+      currency: { type: String, default: 'INR', uppercase: true },
+      baseAmount: { type: Number, min: 0 },
+      feePercent: { type: Number, min: 0, default: 0 },
+      feeAmount: { type: Number, min: 0, default: 0 },
+      payableAmount: { type: Number, min: 0 },
+      paymentLinkSnapshot: { type: String },
       paidAt: { type: Date },
     },
 

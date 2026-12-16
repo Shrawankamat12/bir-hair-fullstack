@@ -21,6 +21,7 @@ class MediaService {
     size,
     mimeType,
     userId,
+    localUrl,
   }) {
 
     // -------- JSON Request --------
@@ -40,7 +41,7 @@ class MediaService {
     const isCloud = isConfigured && file.path;
 
     return mediaAssetRepository.create({
-      url: isCloud ? file.path : `/uploads/${file.filename}`,
+      url: isCloud ? file.path : (localUrl || `/uploads/${file.filename}`),
       publicId: isCloud ? file.filename : undefined,
       folder: folder || 'general',
       originalName: file.originalname,
@@ -56,9 +57,8 @@ class MediaService {
     if (!asset) return null;
 
     if (isConfigured && asset.publicId) {
-      try {
-        await cloudinary.uploader.destroy(asset.publicId);
-      } catch (_) {}
+      const resourceType = asset.mimeType?.startsWith('video/') ? 'video' : 'image';
+      await cloudinary.uploader.destroy(asset.publicId, { resource_type: resourceType });
     }
 
     return mediaAssetRepository.deleteById(id);
