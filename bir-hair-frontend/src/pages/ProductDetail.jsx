@@ -12,7 +12,7 @@ import FrequentlyBoughtTogether from '../components/FrequentlyBoughtTogether';
 import RecentlyViewed from '../components/RecentlyViewed';
 import { ProductGridSkeleton, LineSkeleton, BlockSkeleton } from '../components/Skeletons';
 import { ErrorState } from '../components/StateBlocks';
-import { rupee } from '../lib/format';
+import { formatCatalogAmount } from '../lib/format';
 import { BULK_TIERS, getBulkUnitPrice } from '../lib/pricing';
 import { resolveImageUrl } from '../lib/api';
 import { getVideoEmbed } from '../lib/video';
@@ -31,7 +31,7 @@ export default function ProductDetail() {
   const { id } = useParams();
   const { product, loading, error, refetch } = useProduct(id);
   const { siteContent } = useSiteContent();
-  const { addToCart, toggleWishlist, isWishlisted, user, showToast, showError } = useStore();
+  const { addToCart, toggleWishlist, isWishlisted, user, showToast, showError, settings } = useStore();
   const { toggleCompare, isComparing } = useCompare();
   const [activeImg, setActiveImg] = useState(0);
   const [selLength, setSelLength] = useState(18);
@@ -237,8 +237,8 @@ export default function ProductDetail() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-[#fff5f8] to-[#fff0f5] px-5 py-4">
-              <span className="price-now" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.01em' }}>{rupee(effectivePrice)}</span>
-              {product.discountPct > 0 && <span className="price-strike">{rupee(product.mrp)}</span>}
+              <span className="price-now" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.01em' }}>{formatCatalogAmount(effectivePrice, settings)}</span>
+              {product.discountPct > 0 && <span className="price-strike">{formatCatalogAmount(product.mrp, settings)}</span>}
               {product.discountPct > 0 && <span className="badge badge-discount">-{product.discountPct}% OFF</span>}
             </div>
 
@@ -301,14 +301,14 @@ export default function ProductDetail() {
             <div className="pdp-actions mt-3 flex items-center gap-3">
               <button
                 className="btn btn-outline on-light flex-1"
-                onClick={() => addToCart({ ...product, price: effectivePrice, sku: effectiveSku, length: selLength, color: selColor }, qty)}
+                onClick={() => addToCart({ ...product, price: effectivePrice, sku: effectiveSku, variantId: selectedVariant?.id, length: selLength, color: selColor }, qty)}
               >
                 Add to Cart
               </button>
               <Link
                 to="/checkout"
                 className="btn btn-gold flex-1 text-center"
-                onClick={() => addToCart({ ...product, price: effectivePrice, sku: effectiveSku, length: selLength, color: selColor }, qty)}
+                onClick={() => addToCart({ ...product, price: effectivePrice, sku: effectiveSku, variantId: selectedVariant?.id, length: selLength, color: selColor }, qty)}
               >
                 Buy Now
               </Link>
@@ -374,7 +374,7 @@ export default function ProductDetail() {
                       <span className="pdp-bulk-off text-emerald-600 font-semibold">
                         {tier.discountPct ? `${tier.discountPct}% off` : '—'}
                       </span>
-                      <span>{rupee(getBulkUnitPrice(effectivePrice, tier.minQty))}</span>
+                      <span>{formatCatalogAmount(getBulkUnitPrice(effectivePrice, tier.minQty), settings)}</span>
                     </div>
                   ))}
                 </div>

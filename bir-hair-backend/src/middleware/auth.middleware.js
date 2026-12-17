@@ -54,8 +54,7 @@ const protect = asyncHandler(async (req, res, next) => {
 // Same as `protect`, but never blocks the request.
 // If a valid, non-expired token belonging to an active, non-blocked user is
 // present, sets req.user. Otherwise req.user stays undefined and the
-// request proceeds as a guest. Used on routes like order creation that must
-// support both guest checkout and logged-in checkout.
+// request proceeds as a guest. Never use this middleware for order creation.
 const optionalAuth = asyncHandler(async (req, res, next) => {
   let token = req.cookies?.token;
 

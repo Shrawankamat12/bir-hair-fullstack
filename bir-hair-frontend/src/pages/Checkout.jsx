@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import {
@@ -18,7 +18,6 @@ import { useStore } from '../context/StoreContext';
 import { moneyExact } from '../lib/format';
 import { ordersApi, paymentsApi } from '../lib/resources';
 import { calcPaymentBreakdown, prettyLink } from '../lib/payment';
-import { getBulkDiscountPerUnit } from '../lib/pricing';
 import { resolveImageUrl } from '../lib/api';
 import { useSiteContent } from '../hooks/useStoreData';
 import { createWhatsAppLink, getWhatsAppDestination } from '../lib/whatsapp';
@@ -79,10 +78,10 @@ export default function Checkout() {
   const {
     cart,
     cartSubtotal,
-    cartMrpTotal,
     cartBulkDiscount,
     netSubtotal,
     user,
+    authChecked,
     appliedCoupon,
     clearCart,
     clearCoupon,
@@ -270,63 +269,11 @@ export default function Checkout() {
        * Create our own store order first.
        */
       const res = await ordersApi.create({
-        customerName: address.fullName,
-
-        customerEmail: address.email,
-
-        customerPhone: address.phone,
-
-        items: cart.map((item) => {
-          const unitPrice =
-            item.mrp && item.mrp > item.price
-              ? item.mrp
-              : item.price;
-
-          // Per-unit discount — do NOT multiply by quantity here.
-          // The backend (order.service.js) computes finalPrice as
-          // (unitPrice - discount) per unit, then multiplies by quantity
-          // itself to get `total`. Sending an already-multiplied discount
-          // double-applies the quantity and produces negative totals.
-          //
-          // Two components stack here: the product-level MRP discount
-          // (unitPrice - item.price), plus the bulk/wholesale quantity-tier
-          // discount from lib/pricing.js (same tiers shown on Product Detail
-          // and totalled in StoreContext's cartBulkDiscount) — so the price
-          // charged always matches what the customer was shown.
-          const bulkDiscountPerUnit = getBulkDiscountPerUnit(item.price, item.qty);
-          const discountPerUnit = (unitPrice - item.price) + bulkDiscountPerUnit;
-          const finalPrice = unitPrice - discountPerUnit;
-
-          return {
-            productId: item.id,
-
-            productName: item.name,
-
-            sku: item.sku || item.id,
-
-            image: item.image,
-
-            variant: {
-              length: item.length
-                ? `${item.length} inch`
-                : undefined,
-
-              colour: item.color || undefined,
-
-              texture: item.hairType || undefined,
-            },
-
-            quantity: item.qty,
-
-            unitPrice,
-
-            discount: discountPerUnit,
-
-            finalPrice,
-
-            total: finalPrice * item.qty,
-          };
-        }),
+        items: cart.map((item) => ({
+          productId: item.id,
+          variantId: item.variantId || null,
+          quantity: item.qty,
+        })),
 
         billingAddress: {
           ...address,
@@ -340,33 +287,6 @@ export default function Checkout() {
           landmark: address.landmark || '',
         },
 
-        pricing: {
-          subtotal: cartMrpTotal,
-
-          productDiscount:
-            (cartMrpTotal - cartSubtotal) + cartBulkDiscount,
-
-          couponDiscount: discountAmount,
-
-          shippingCharge: shippingCost,
-
-          tax: taxAmount,
-          taxRate: settings.taxRate || 0,
-
-          grandTotal: total,
-        },
-
-        payment: {
-          method: payMethod,
-        },
-
-        shipping: {
-          method: shipMethod,
-        },
-
-        // Validator (order.validator.js) reads these as flat top-level
-        // fields, not nested under payment/shipping — sending both keeps
-        // it working regardless of which one the backend actually reads.
         paymentMethod: payMethod,
         shippingMethod: shipMethod,
 
@@ -478,6 +398,25 @@ export default function Checkout() {
     setStep((current) =>
       Math.max(0, current - 1)
     );
+  }
+
+  if (!authChecked) {
+    return (
+      <>
+        <PageHeader
+          crumbs={[{ label: 'Checkout' }]}
+          title="Checkout"
+          lede="Checking your sign-in..."
+        />
+        <div className="container mx-auto px-4 py-12 text-center text-sm text-gray-500">
+          Checking your account…
+        </div>
+      </>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: '/checkout' }} />;
   }
 
   return (
@@ -620,33 +559,6 @@ export default function Checkout() {
 
                     {step === 0 && (
                       <div>
-
-                        {!user && (
-                          <div className="mb-5 flex gap-2 rounded-full bg-[#fff5f8] p-1">
-
-                            <button
-                              type="button"
-                              className="flex-1 rounded-full bg-white py-2 text-sm font-semibold text-gray-900 shadow-sm"
-                            >
-                              Guest Checkout
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate('/login', {
-                                  state: {
-                                    from: '/checkout',
-                                  },
-                                })
-                              }
-                              className="flex-1 rounded-full py-2 text-sm font-medium text-gray-500 transition-colors hover:text-[#ef6c9d]"
-                            >
-                              Sign In Instead
-                            </button>
-
-                          </div>
-                        )}
 
                         {/* =================================================
                             SAVED ADDRESSES

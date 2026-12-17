@@ -133,6 +133,8 @@ export const cartApi = {
     api.del(`/cart/${productId}`, {
       variantId,
     }),
+
+  clear: () => api.del('/cart'),
 };
 
 export const wishlistApi = {

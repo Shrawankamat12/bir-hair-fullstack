@@ -2,7 +2,7 @@ const asyncHandler = require('express-async-handler');
 const orderService = require('../services/order.service');
 const shippingService = require('../services/shipping.service');
 
-// POST /api/v1/orders  (works for logged-in users and guest checkout)
+// POST /api/v1/orders (authenticated checkout only)
 exports.createOrder = asyncHandler(async (req, res) => {
   const order = await orderService.createOrder(req.user, req.body);
   res.status(201).json({ success: true, data: order });

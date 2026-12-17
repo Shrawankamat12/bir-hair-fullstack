@@ -20,7 +20,7 @@ class PaymentService {
   async getOptions() {
     const settings = await settingService.get();
     const catalogCurrency = String(settings.catalogCurrency || 'INR').toUpperCase();
-    const currency = String(settings.checkoutCurrency || 'USD').toUpperCase();
+    const currency = 'USD';
     const conversionRate = catalogCurrency === currency
       ? 1
       : Number(settings.catalogToCheckoutRate);
@@ -61,9 +61,11 @@ class PaymentService {
     return { ...configured, currency: options.currency, conversionRate: options.conversionRate };
   }
 
-  async getOrderInfo(orderNumber) {
+  async getOrderInfo(orderNumber, user) {
     const order = await orderRepository.model.findOne({ orderNumber });
-    if (!order) throw new AppError('Order not found', 404);
+    if (!order || !user?._id || String(order.user) !== String(user._id)) {
+      throw new AppError('Order not found', 404);
+    }
     if (!['paypal', 'hold_llc'].includes(order.payment?.method)) {
       throw new AppError('This order does not use a supported external payment method.', 400);
     }
@@ -91,13 +93,18 @@ class PaymentService {
     };
   }
 
-  async submitReference(orderNumber, { email, reference } = {}) {
+  async submitReference(orderNumber, user, { email, reference } = {}) {
     const order = await orderRepository.model.findOne({ orderNumber });
-    if (!order) throw new AppError('Order not found', 404);
+    if (!order || !user?._id || String(order.user) !== String(user._id)) {
+      throw new AppError('Order not found', 404);
+    }
     if (!['paypal', 'hold_llc'].includes(order.payment?.method)) {
       throw new AppError('This order does not accept an external payment reference.', 400);
     }
-    if (String(order.customerEmail || '').toLowerCase() !== String(email || '').trim().toLowerCase()) {
+    if (
+      String(order.customerEmail || '').toLowerCase() !== String(user.email || '').toLowerCase()
+      || String(email || '').trim().toLowerCase() !== String(user.email || '').toLowerCase()
+    ) {
       throw new AppError('The email does not match this order.', 403);
     }
     if (order.payment.status === 'paid') {

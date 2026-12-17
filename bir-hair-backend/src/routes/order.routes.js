@@ -4,8 +4,8 @@ const { protect, optionalAuth } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate.middleware');
 const { createOrderRules } = require('../validators/order.validator');
 
-router.post('/', optionalAuth, createOrderRules, validate, createOrder);   // guest or logged-in — req.user set hoga agar login hai
+router.post('/', protect, createOrderRules, validate, createOrder);
 router.get('/my', protect, getMyOrders);
-router.get('/:id', optionalAuth, getOrder);                  // also used for order tracking by orderNumber
+router.get('/:id', optionalAuth, getOrder); // legacy guest tracking; account orders still require owner auth
 
 module.exports = router;

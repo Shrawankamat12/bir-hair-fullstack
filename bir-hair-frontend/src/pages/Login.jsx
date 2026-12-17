@@ -20,12 +20,13 @@ export default function Login() {
   const location = useLocation();
   const { login, register, forgotPassword, resetPassword, showToast } = useStore();
 
-  const redirectTo = location.state?.from || '/account';
+  const redirectTo = location.state?.from === '/checkout' ? '/checkout' : '/account';
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const error = params.get('error');
     if (!error) return;
+    window.localStorage.removeItem('bir-hair-auth-redirect');
 
     const message =
       params.get('message') ||
@@ -114,6 +115,9 @@ export default function Login() {
   }
 
   function loginWithGoogle() {
+    if (redirectTo !== '/account') {
+      window.localStorage.setItem('bir-hair-auth-redirect', redirectTo);
+    }
     window.location.href = `${BASE_URL}/auth/google`;
   }
 

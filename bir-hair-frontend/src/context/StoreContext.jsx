@@ -24,13 +24,29 @@ import {
 import { getBulkDiscountPerUnit } from '../lib/pricing';
 
 import { ApiError } from '../lib/api';
+import { persistCurrencySettings, readCurrencySettings } from '../lib/format';
 
 const StoreContext = createContext(null);
+const GUEST_CART_STORAGE_KEY = 'bir-hair-guest-cart';
+
+function readGuestCart() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = window.localStorage.getItem(GUEST_CART_STORAGE_KEY);
+    const items = stored ? JSON.parse(stored) : [];
+    return Array.isArray(items) ? items.filter((item) => item?.id && Number.isSafeInteger(item.qty) && item.qty > 0) : [];
+  } catch {
+    return [];
+  }
+}
 
 // Used only until the real /settings response arrives (or if it fails) —
 // matches the values Setting.js's schema itself defaults to, so behaviour
 // is identical to before this was made dynamic.
 const DEFAULT_SETTINGS = {
+  catalogCurrency: 'INR',
+  checkoutCurrency: 'USD',
+  catalogToCheckoutRate: 0.012,
   freeShippingThreshold: 15000,
   flatShippingRate: 15,
   expressShippingRate: 999,
@@ -79,13 +95,19 @@ export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(readGuestCart);
   const [wishlist, setWishlist] = useState([]);
   const [toast, setToast] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(() => ({
+    ...DEFAULT_SETTINGS,
+    ...readCurrencySettings(),
+  }));
 
-  const pendingGuestCart = useRef([]);
+  const pendingGuestCart = useRef(null);
+  if (pendingGuestCart.current === null) {
+    pendingGuestCart.current = cart.map(({ id, qty, variantId }) => ({ id, qty, variantId: variantId || null }));
+  }
   const pendingGuestWishlist = useRef([]);
 
   /* ============================================================
@@ -98,7 +120,9 @@ export function StoreProvider({ children }) {
       .get()
       .then((res) => {
         if (!cancelled && res?.data) {
-          setSettings((prev) => ({ ...prev, ...res.data }));
+          const nextSettings = { ...DEFAULT_SETTINGS, ...readCurrencySettings(), ...res.data };
+          setSettings((prev) => ({ ...prev, ...nextSettings }));
+          persistCurrencySettings(nextSettings);
         }
       })
       .catch(() => {
@@ -148,26 +172,6 @@ export function StoreProvider({ children }) {
     [showToast]
   );
 
-
-  /* ============================================================
-     SESSION BOOTSTRAP
-  ============================================================ */
-
-  useEffect(() => {
-    authApi
-      .me()
-      .then((res) => {
-        setUser(res.user);
-      })
-      .catch(() => {
-        setUser(null);
-      })
-      .finally(() => {
-        setAuthChecked(true);
-      });
-  }, []);
-
-
   /* ============================================================
      CART
   ============================================================ */
@@ -204,48 +208,91 @@ export function StoreProvider({ children }) {
   }, []);
 
 
-  useEffect(() => {
-    if (!user) return;
-
-    refreshCart();
-    refreshWishlist();
-  }, [
-    user,
-    refreshCart,
-    refreshWishlist,
-  ]);
-
-
   /* ============================================================
      GUEST DATA SYNC
   ============================================================ */
 
   const syncGuestDataToBackend =
     useCallback(async () => {
-      for (
-        const item of pendingGuestCart.current
-      ) {
-        await cartApi
-          .add(
-            item.id,
-            item.qty,
-            item.variantId
-          )
-          .catch(() => {});
+      while (pendingGuestCart.current.length) {
+        const item = pendingGuestCart.current[0];
+        await cartApi.add(item.id, item.qty, item.variantId);
+        pendingGuestCart.current.shift();
       }
 
-      for (
-        const product of
-        pendingGuestWishlist.current
-      ) {
-        await wishlistApi
-          .toggle(product.id)
-          .catch(() => {});
+      while (pendingGuestWishlist.current.length) {
+        const product = pendingGuestWishlist.current[0];
+        try {
+          await wishlistApi.toggle(product.id);
+          pendingGuestWishlist.current.shift();
+        } catch (error) {
+          console.error('Could not sync guest wishlist item:', error.message);
+          break;
+        }
       }
-
-      pendingGuestCart.current = [];
-      pendingGuestWishlist.current = [];
     }, []);
+
+  const syncPendingGuestData = useCallback(async () => {
+    if (!user) return;
+    try {
+      if (pendingGuestCart.current.length > 0) await syncGuestDataToBackend();
+      await refreshCart();
+    } catch (error) {
+      showError(error, 'Could not sync your cart. Please try again.');
+    }
+  }, [user, syncGuestDataToBackend, refreshCart, showError]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (user && pendingGuestCart.current.length === 0) {
+      window.localStorage.removeItem(GUEST_CART_STORAGE_KEY);
+      return;
+    }
+    try {
+      window.localStorage.setItem(GUEST_CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (error) {
+      console.error('Could not persist guest cart:', error.message);
+    }
+  }, [cart, user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function bootstrapSession() {
+      try {
+        const res = await authApi.me();
+        if (cancelled) return;
+        if (res.user) {
+          let cartSyncComplete = true;
+          try {
+            await syncGuestDataToBackend();
+          } catch (error) {
+            cartSyncComplete = false;
+            showError(error, 'Could not sync your cart. Your saved cart is still available here.');
+          }
+          if (cancelled) return;
+          setUser(res.user);
+          if (cartSyncComplete) await refreshCart();
+          await refreshWishlist();
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (!cancelled) setUser(null);
+      } finally {
+        if (!cancelled) setAuthChecked(true);
+      }
+    }
+    bootstrapSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshCart, refreshWishlist, showError, syncGuestDataToBackend]);
+
+  useEffect(() => {
+    if (!user || pendingGuestCart.current.length === 0) return undefined;
+    syncPendingGuestData();
+    return undefined;
+  }, [user, syncPendingGuestData]);
 
 
   /* ============================================================
@@ -259,12 +306,17 @@ export function StoreProvider({ children }) {
         password,
       });
 
+      let cartSynced = true;
+      try {
+        await syncGuestDataToBackend();
+      } catch (error) {
+        cartSynced = false;
+        showError(error, 'Sign-in succeeded, but your cart could not sync. Your saved cart is still available.');
+      }
       setUser(res.user);
 
-      await syncGuestDataToBackend();
-
       await Promise.all([
-        refreshCart(),
+        cartSynced ? refreshCart() : Promise.resolve(),
         refreshWishlist(),
       ]);
 
@@ -281,6 +333,7 @@ export function StoreProvider({ children }) {
       refreshCart,
       refreshWishlist,
       showToast,
+      showError,
     ]
   );
 
@@ -294,12 +347,17 @@ export function StoreProvider({ children }) {
       const res =
         await authApi.register(payload);
 
+      let cartSynced = true;
+      try {
+        await syncGuestDataToBackend();
+      } catch (error) {
+        cartSynced = false;
+        showError(error, 'Account created, but your cart could not sync. Your saved cart is still available.');
+      }
       setUser(res.user);
 
-      await syncGuestDataToBackend();
-
       await Promise.all([
-        refreshCart(),
+        cartSynced ? refreshCart() : Promise.resolve(),
         refreshWishlist(),
       ]);
 
@@ -316,6 +374,7 @@ export function StoreProvider({ children }) {
       refreshCart,
       refreshWishlist,
       showToast,
+      showError,
     ]
   );
 
@@ -380,6 +439,8 @@ export function StoreProvider({ children }) {
         .logout()
         .catch(() => {});
 
+      pendingGuestCart.current = [];
+      pendingGuestWishlist.current = [];
       setUser(null);
       setCart([]);
       setWishlist([]);
@@ -400,12 +461,44 @@ export function StoreProvider({ children }) {
       product,
       qty = 1
     ) => {
-      if (user) {
+      const variantId = product.variantId || null;
+      if ((product.hasVariants || product.variants?.length) && !variantId) {
+        showToast('Choose a product option from its details before adding it to your cart.', 'error');
+        return;
+      }
+      if (!Number.isSafeInteger(qty) || qty < 1) {
+        showToast('Choose a valid quantity.', 'error');
+        return;
+      }
+
+      const addLocally = () => {
+        const pending = pendingGuestCart.current.find(
+          (item) => item.id === product.id && String(item.variantId || '') === String(variantId || '')
+        );
+        if (pending) pending.qty += qty;
+        else pendingGuestCart.current.push({ id: product.id, qty, variantId });
+
+        setCart((prev) => {
+          const existing = prev.find(
+            (item) => item.id === product.id && String(item.variantId || '') === String(variantId || '')
+          );
+          if (existing) {
+            return prev.map((item) => (
+              item.id === product.id && String(item.variantId || '') === String(variantId || '')
+                ? { ...item, qty: item.qty + qty }
+                : item
+            ));
+          }
+          return [...prev, { ...product, variantId, qty }];
+        });
+      };
+
+      if (user && pendingGuestCart.current.length === 0) {
         cartApi
           .add(
             product.id,
             qty,
-            product.variantId
+            variantId
           )
           .then((res) => {
             setCart(
@@ -420,44 +513,8 @@ export function StoreProvider({ children }) {
             )
           );
       } else {
-        pendingGuestCart.current.push({
-          id: product.id,
-          qty,
-          variantId:
-            product.variantId,
-        });
-
-        setCart((prev) => {
-          const existing =
-            prev.find(
-              (i) =>
-                i.id === product.id &&
-                i.variantId ===
-                  product.variantId
-            );
-
-          if (existing) {
-            return prev.map((i) =>
-              i.id === product.id &&
-              i.variantId ===
-                product.variantId
-                ? {
-                    ...i,
-                    qty:
-                      i.qty + qty,
-                  }
-                : i
-            );
-          }
-
-          return [
-            ...prev,
-            {
-              ...product,
-              qty,
-            },
-          ];
-        });
+        addLocally();
+        if (user) syncPendingGuestData();
       }
 
       showToast(
@@ -468,16 +525,20 @@ export function StoreProvider({ children }) {
       user,
       showToast,
       showError,
+      syncPendingGuestData,
     ]
   );
 
 
   const removeFromCart =
     useCallback(
-      (id) => {
-        if (user) {
+      (id, variantId = null) => {
+        const pendingItem = pendingGuestCart.current.some(
+          (item) => item.id === id && String(item.variantId || '') === String(variantId || '')
+        );
+        if (user && !pendingItem) {
           cartApi
-            .remove(id)
+            .remove(id, variantId)
             .then((res) => {
               setCart(
                 (res.data?.items || [])
@@ -491,28 +552,36 @@ export function StoreProvider({ children }) {
               )
             );
         } else {
+          pendingGuestCart.current = pendingGuestCart.current.filter(
+            (item) => item.id !== id || String(item.variantId || '') !== String(variantId || '')
+          );
           setCart((prev) =>
             prev.filter(
-              (i) => i.id !== id
+              (i) => i.id !== id || String(i.variantId || '') !== String(variantId || '')
             )
           );
+          if (user) syncPendingGuestData();
         }
       },
-      [user, showError]
+      [user, showError, syncPendingGuestData]
     );
 
 
   const updateQty =
     useCallback(
-      (id, qty) => {
+      (id, qty, variantId = null) => {
         const safeQty =
           Math.max(1, qty);
 
-        if (user) {
+        const pendingItem = pendingGuestCart.current.find(
+          (item) => item.id === id && String(item.variantId || '') === String(variantId || '')
+        );
+        if (user && !pendingItem) {
           cartApi
             .update(
               id,
-              safeQty
+              safeQty,
+              variantId
             )
             .then((res) => {
               setCart(
@@ -527,9 +596,10 @@ export function StoreProvider({ children }) {
               )
             );
         } else {
+          if (pendingItem) pendingItem.qty = safeQty;
           setCart((prev) =>
             prev.map((i) =>
-              i.id === id
+              i.id === id && String(i.variantId || '') === String(variantId || '')
                 ? {
                     ...i,
                     qty: safeQty,
@@ -537,15 +607,19 @@ export function StoreProvider({ children }) {
                 : i
             )
           );
+          if (user) syncPendingGuestData();
         }
       },
-      [user, showError]
+      [user, showError, syncPendingGuestData]
     );
 
 
   const clearCart =
     useCallback(
-      () => setCart([]),
+      () => {
+        pendingGuestCart.current = [];
+        setCart([]);
+      },
       []
     );
 

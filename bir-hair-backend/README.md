@@ -10,6 +10,7 @@ cp .env.example .env   # MONGO_URI, JWT_SECRET set karo
 npm run seed            # categories + admin user (admin@birhair.com / Admin@123) create karta hai
 npm run dev              # nodemon se server start (default port 5000)
 ```
+Business-logic tests: `npm test`.
 
 ## Folder Structure
 ```
@@ -71,17 +72,18 @@ Public (frontend consumes these for Home/Shop/ProductDetail/Blog/FAQ/Contact/Who
 - `POST /coupons/apply`
 - `POST /contact`
 - `POST /wholesale`
-- `GET /payments/options`, `GET /payments/orders/:orderNumber`, `POST /payments/orders/:orderNumber/reference`
+- `GET /payments/options`
 - `GET /site-content`
 - `GET /reviews/product/:productId`, `POST /reviews`
 
 Auth:
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/admin-login`, `GET /auth/me`, `POST /auth/logout`
 
-Customer (JWT cookie/token required — Cart, Wishlist, Account, Checkout pages):
+Customer (JWT cookie/token required):
 - `GET|POST|PUT|DELETE /cart`
 - `GET /wishlist`, `POST /wishlist/toggle`
-- `POST /orders` (guest checkout allowed), `GET /orders/my`, `GET /orders/:id` (order tracking)
+- `POST /orders` (sign-in required), `GET /orders/my`, `GET /orders/:id` (account orders are owner-only)
+- `GET /payments/orders/:orderNumber`, `POST /payments/orders/:orderNumber/reference` (owner-only; references remain awaiting verification)
 - `PUT /users/profile`, `POST|PUT|DELETE /users/addresses`
 
 Admin panel (JWT + role=admin/staff, base `/api/v1/admin`):
@@ -99,7 +101,7 @@ Admin panel (JWT + role=admin/staff, base `/api/v1/admin`):
 
 ## USD checkout setup
 
-The supplied PayPal and Hold LLC/Airwallex links and PayPal's 8.5% fee are the initial Settings defaults. Catalog prices are currently stored in INR. Before accepting USD orders, an authorized administrator must set the actual catalog currency and a verified `catalogToCheckoutRate` in Admin → Settings. Checkout remains unavailable when a required conversion rate is missing; do not guess an exchange rate. External payments remain pending until an administrator verifies the provider payment and marks the order paid.
+The supplied PayPal and Hold LLC/Airwallex links and PayPal's 8.5% fee are the initial Settings defaults. Catalog prices are currently stored in INR; the default conversion is $0.012 per INR and can be changed in Admin → Settings. An administrator should verify the rate before accepting orders. Checkout remains unavailable when a required conversion rate is missing or invalid. The backend recalculates order prices, discounts, shipping, tax and totals from current catalog/settings data and reserves available stock. Orders and external payments remain pending until the payment is verified; submitting a payment reference does not mark an order paid.
 
 Video uploads use the existing protected Admin Media API. Cloudinary uses its video resource type when configured; otherwise files are stored under `src/uploads/videos`. Set the same optional Cloudinary credentials described in `.env.example` for persistent production media storage.
 

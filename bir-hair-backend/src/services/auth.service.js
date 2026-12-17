@@ -39,8 +39,9 @@ class AuthService {
       );
     }
 
-    const user =
-      await userRepository.create({
+    let user;
+    try {
+      user = await userRepository.create({
         name,
         email: normalizedEmail,
         phone,
@@ -48,6 +49,12 @@ class AuthService {
         authProvider: 'local',
         role: 'customer',
       });
+    } catch (error) {
+      if (error.code === 11000 && (error.keyPattern?.email || error.keyValue?.email)) {
+        throw new AppError('Email already registered', 409);
+      }
+      throw error;
+    }
 
     const token =
       generateToken(user._id);

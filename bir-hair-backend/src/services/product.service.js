@@ -33,6 +33,14 @@ class ProductService extends BaseService {
     return product;
   }
 
+  async getPublicByIdOrSlug(idOrSlug) {
+    const product = await this.getByIdOrSlug(idOrSlug);
+    if (product.isActive === false || product.visibility === 'hidden') {
+      throw new AppError('Product not found', 404);
+    }
+    return product;
+  }
+
   /**
    * The admin panel (see bir-hair-admin) posts a slightly different field
    * shape than the original storefront schema — this reconciles the two

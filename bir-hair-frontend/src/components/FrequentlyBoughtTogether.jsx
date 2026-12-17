@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import PhotoBlock from './PhotoBlock';
-import { rupee } from '../lib/format';
+import { formatCatalogAmount } from '../lib/format';
 import { useStore } from '../context/StoreContext';
 
 export default function FrequentlyBoughtTogether({ product, pool }) {
-  const { addToCart } = useStore();
+  const { addToCart, settings } = useStore();
 
   const companions = useMemo(
     () => (pool || []).filter((p) => p.id !== product.id).slice(0, 2),
@@ -36,7 +36,7 @@ export default function FrequentlyBoughtTogether({ product, pool }) {
             <div className="fbt-card">
               <PhotoBlock tone={p.tone} ratio="1/1" rounded={14} src={p.image} alt={p.name} />
               <p style={{ fontSize: '0.75rem', marginTop: 8, lineHeight: 1.3 }}>{p.name}</p>
-              <span className="price-now" style={{ fontSize: '0.85rem' }}>{rupee(p.price)}</span>
+              <span className="price-now" style={{ fontSize: '0.85rem' }}>{formatCatalogAmount(p.price, settings)}</span>
             </div>
             {i < all.length - 1 && <span className="fbt-plus">+</span>}
           </div>
@@ -47,13 +47,13 @@ export default function FrequentlyBoughtTogether({ product, pool }) {
         {all.map((p) => (
           <label key={p.id}>
             <input type="checkbox" checked={checked.has(p.id)} onChange={() => toggle(p.id)} />
-            {p.name} — <strong>{rupee(p.price)}</strong>
+            {p.name} — <strong>{formatCatalogAmount(p.price, settings)}</strong>
           </label>
         ))}
       </div>
 
       <div className="fbt-total">
-        <span>Total for {selected.length} item{selected.length !== 1 ? 's' : ''}: <strong className="price-now">{rupee(total)}</strong></span>
+        <span>Total for {selected.length} item{selected.length !== 1 ? 's' : ''}: <strong className="price-now">{formatCatalogAmount(total, settings)}</strong></span>
         <button
           className="btn btn-gold btn-sm"
           disabled={selected.length === 0}

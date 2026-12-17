@@ -1,6 +1,8 @@
 const { settingRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
 
+const DEFAULT_INR_TO_USD_RATE = 0.012;
+
 class SettingService {
   async get() {
     let settings = await settingRepository.model.findOne();
@@ -9,17 +11,24 @@ class SettingService {
         // Seed from .env on first run so the admin panel shows something
         // sensible before anyone has saved Settings manually.
         bluevinePaymentLink: process.env.BLUEVINE_PAYMENT_LINK || '',
+        catalogToCheckoutRate: DEFAULT_INR_TO_USD_RATE,
       });
+    } else if (
+      String(settings.catalogCurrency || 'INR').toUpperCase() === 'INR'
+      && !(Number(settings.catalogToCheckoutRate) > 0)
+    ) {
+      settings.catalogToCheckoutRate = DEFAULT_INR_TO_USD_RATE;
+      await settings.save();
     }
     return settings;
   }
 
   async update(payload) {
-    const allowedCurrencies = ['INR', 'USD'];
-    for (const field of ['catalogCurrency', 'checkoutCurrency']) {
-      if (payload[field] !== undefined && !allowedCurrencies.includes(String(payload[field]).toUpperCase())) {
-        throw new AppError(`${field} must be INR or USD.`, 400);
-      }
+    if (payload.catalogCurrency !== undefined && !['INR', 'USD'].includes(String(payload.catalogCurrency).toUpperCase())) {
+      throw new AppError('catalogCurrency must be INR or USD.', 400);
+    }
+    if (payload.checkoutCurrency !== undefined && String(payload.checkoutCurrency).toUpperCase() !== 'USD') {
+      throw new AppError('Customer checkout currency must be USD.', 400);
     }
 
     if (payload.catalogToCheckoutRate !== undefined && payload.catalogToCheckoutRate !== '') {
@@ -76,8 +85,8 @@ class SettingService {
 
       codEnabled: settings.codEnabled !== false,
       catalogCurrency: settings.catalogCurrency || 'INR',
-      checkoutCurrency: settings.checkoutCurrency || 'USD',
-      catalogToCheckoutRate: settings.catalogToCheckoutRate ?? null,
+      checkoutCurrency: 'USD',
+      catalogToCheckoutRate: settings.catalogToCheckoutRate ?? DEFAULT_INR_TO_USD_RATE,
 
       facebook: settings.facebook, instagram: settings.instagram,
       twitter: settings.twitter, youtube: settings.youtube, whatsapp: settings.whatsapp,

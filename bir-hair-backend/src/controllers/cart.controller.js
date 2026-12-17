@@ -23,3 +23,8 @@ exports.removeCartItem = asyncHandler(async (req, res) => {
   const cart = await cartService.removeItem(req.user._id, req.params.productId, variantId);
   res.json({ success: true, data: cart });
 });
+
+exports.clearCart = asyncHandler(async (req, res) => {
+  await cartService.clear(req.user._id);
+  res.json({ success: true, data: { items: [] } });
+});

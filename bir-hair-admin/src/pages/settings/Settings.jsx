@@ -3,6 +3,7 @@ import { getSettings, updateSettings } from '../../api/settings.api.js';
 import { PageHeader, Card, Tabs, Button, FormField, Input, Textarea, Switch } from '../../components/ui/index.js';
 import { SingleImageUpload } from '../../components/ui/ImageUpload.jsx';
 import { PageLoader, useToast } from '../../components/ui/Feedback.jsx';
+import { configureCurrency } from '../../lib/format.js';
 
 const TABS = [
   { value: 'general', label: 'General' },
@@ -22,7 +23,7 @@ const empty = {
   paymentGateway: 'External payment links', bluevinePaymentLink: '',
   paypalPaymentLink: 'https://paypal.me/Blessinghairexports', paypalFeePercent: 8.5, paypalEnabled: true,
   holdLlcPaymentLink: 'https://pay.airwallex.com/ushho1iz3key', holdLlcEnabled: true,
-  catalogCurrency: 'INR', checkoutCurrency: 'USD', catalogToCheckoutRate: '',
+  catalogCurrency: 'INR', checkoutCurrency: 'USD', catalogToCheckoutRate: 0.012,
   codEnabled: true,
   taxRate: '', taxLabel: 'GST',
   smtpHost: '', smtpPort: '', smtpUser: '', smtpFrom: '',
@@ -38,14 +39,22 @@ export default function Settings() {
   const toast = useToast();
 
   useEffect(() => {
-    getSettings().then((data) => setValues({ ...empty, ...data })).catch(() => {}).finally(() => setLoading(false));
+    getSettings().then((data) => {
+      setValues({ ...empty, ...data });
+      configureCurrency(data);
+    }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const set = (k, v) => setValues((s) => ({ ...s, [k]: v }));
 
   const save = async () => {
     setSaving(true);
-    try { await updateSettings(values); toast.success('Settings saved'); }
+    try {
+      const saved = await updateSettings({ ...values, checkoutCurrency: 'USD' });
+      setValues((current) => ({ ...current, ...saved, checkoutCurrency: 'USD' }));
+      configureCurrency(saved);
+      toast.success('Settings saved');
+    }
     catch { toast.error('Could not reach settings endpoint — changes were not persisted.'); }
     finally { setSaving(false); }
   };
@@ -85,9 +94,9 @@ export default function Settings() {
           )}
           {tab === 'payment' && (
             <div className="grid grid-cols-2 gap-4">
-              <FormField label="Checkout Currency" hint="Payment-link providers are configured for USD." className="col-span-2 sm:col-span-1"><Input value={values.checkoutCurrency} onChange={(e) => set('checkoutCurrency', e.target.value.toUpperCase())} placeholder="USD" /></FormField>
+              <FormField label="Checkout Currency" hint="Customer-facing checkout and payment amounts are always USD." className="col-span-2 sm:col-span-1"><Input value="USD" readOnly /></FormField>
               <FormField label="Catalog Price Currency" hint="Currency used by existing product prices and shipping settings."><Input value={values.catalogCurrency} onChange={(e) => set('catalogCurrency', e.target.value.toUpperCase())} placeholder="INR" /></FormField>
-              <FormField label={`Rate: 1 ${values.catalogCurrency || 'INR'} to ${values.checkoutCurrency || 'USD'}`} hint="Required when catalog and checkout currencies differ. Checkout is blocked until a positive rate is saved."><Input type="number" min="0" step="0.000001" value={values.catalogToCheckoutRate} onChange={(e) => set('catalogToCheckoutRate', e.target.value)} /></FormField>
+              <FormField label={`Rate: 1 ${values.catalogCurrency || 'INR'} to ${values.checkoutCurrency || 'USD'}`} hint="The default is 0.012 USD per INR. Update it in line with your exchange rate."><Input type="number" min="0" step="0.000001" value={values.catalogToCheckoutRate} onChange={(e) => set('catalogToCheckoutRate', e.target.value)} /></FormField>
               <FormField label="PayPal Payment Link" className="col-span-2"><Input type="url" value={values.paypalPaymentLink} onChange={(e) => set('paypalPaymentLink', e.target.value)} placeholder="https://paypal.me/…" /></FormField>
               <FormField label="PayPal Fee (%)" hint="Applied only to PayPal orders."><Input type="number" min="0" max="100" step="0.01" value={values.paypalFeePercent} onChange={(e) => set('paypalFeePercent', e.target.value)} /></FormField>
               <div className="col-span-2"><Switch checked={values.paypalEnabled} onChange={(v) => set('paypalEnabled', v)} label="PayPal Enabled" /></div>

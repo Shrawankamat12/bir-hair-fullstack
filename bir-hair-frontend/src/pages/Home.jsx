@@ -21,8 +21,9 @@ import NewsletterForm from "../components/NewsletterForm";
 import RecentlyViewed from "../components/RecentlyViewed";
 import HeroSlider from "../components/hero/HeroSlider";
 import QuickView from "../components/QuickView";
+import { useStore } from "../context/StoreContext";
 import { useRecentlyViewedList } from "../hooks/useRecentlyViewed";
-import { rupee } from "../lib/format";
+import { formatCatalogAmount } from "../lib/format";
 import { resolveImageUrl } from "../lib/api";
 import { createWhatsAppShareLink } from "../lib/whatsapp";
 import {
@@ -189,6 +190,7 @@ function ReelShareButton({ reel }) {
 }
 
 export default function Home() {
+  const { settings } = useStore();
   const { siteContent: sc } = useSiteContent();
   const { categories } = useCategories();
   const { collections } = useCollections();
@@ -1117,14 +1119,14 @@ export default function Home() {
                         className="text-sm line-through"
                         style={{ color: "rgba(31,31,31,0.4)" }}
                       >
-                        {rupee(dealOfDay.mrp)}
+                        {formatCatalogAmount(dealOfDay.mrp, settings)}
                       </span>
 
                       <span
                         className="text-lg font-bold"
                         style={{ color: "var(--gold)" }}
                       >
-                        {rupee(dealOfDay.price)}
+                        {formatCatalogAmount(dealOfDay.price, settings)}
                       </span>
                     </div>
                   </div>

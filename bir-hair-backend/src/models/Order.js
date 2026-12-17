@@ -12,6 +12,7 @@ const orderItemSchema = new Schema(
       ref: 'Product',
       required: true,
     },
+    variantId: { type: Schema.Types.ObjectId },
     productName: { type: String, required: true, trim: true },
     sku: { type: String, trim: true },
     image: { type: String },

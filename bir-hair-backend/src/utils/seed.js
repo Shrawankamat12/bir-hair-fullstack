@@ -1,7 +1,4 @@
-// Run `npm run seed` to insert an admin user, sample categories, products,
-// testimonials, FAQs and a blog post — enough for the storefront to render
-// real data end-to-end. Re-run any time; it's idempotent (clears + reinserts
-// catalog content, but never touches existing orders/users beyond the admin).
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const slugify = require("slugify");

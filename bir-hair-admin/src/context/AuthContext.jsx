@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { adminLogin as apiAdminLogin, getMe, logout as apiLogout } from '../api/auth.api';
+import { getSettings } from '../api/settings.api';
+import { configureCurrency } from '../lib/format';
 
 const AuthContext = createContext(null);
 
@@ -9,7 +11,16 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     getMe()
-      .then((res) => setUser(res.user))
+      .then(async (res) => {
+        setUser(res.user);
+        if (res.user) {
+          try {
+            configureCurrency(await getSettings());
+          } catch (error) {
+            console.error('Could not load admin currency settings.', error);
+          }
+        }
+      })
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
@@ -18,6 +29,11 @@ export function AuthProvider({ children }) {
     const res = await apiAdminLogin({ email, password });
     if (res.token) localStorage.setItem('bir_admin_token', res.token);
     setUser(res.user);
+    try {
+      configureCurrency(await getSettings());
+    } catch (error) {
+      console.error('Could not load admin currency settings.', error);
+    }
     return res.user;
   }, []);
 

@@ -24,15 +24,23 @@ class CouponService extends BaseService {
   }
 
   /** Shared validity + discount-amount calculation, used by both apply() (preview) and redeem() (commit). */
-  async _validateAndPrice(code, subtotal) {
+  async _validateAndPrice(code, subtotal, user) {
     const coupon = await this.repository.findOne({ code: code.toUpperCase(), isActive: true });
     if (!coupon) throw new AppError('Invalid coupon code', 404);
+    if (coupon.startDate && coupon.startDate > new Date()) throw new AppError('Coupon is not active yet', 400);
     if (coupon.expiresAt && coupon.expiresAt < new Date()) throw new AppError('Coupon expired', 400);
     if (subtotal < coupon.minOrderValue) {
       throw new AppError(`Minimum order value ₹${coupon.minOrderValue} required`, 400);
     }
     if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
       throw new AppError('Coupon usage limit reached', 400);
+    }
+    if (
+      user?._id
+      && coupon.perUserLimit
+      && (coupon.usageHistory || []).filter((usage) => String(usage.user) === String(user._id)).length >= coupon.perUserLimit
+    ) {
+      throw new AppError('You have reached the usage limit for this coupon.', 400);
     }
 
     let discount = coupon.type === 'percentage' ? (subtotal * coupon.value) / 100 : coupon.value;
@@ -47,8 +55,8 @@ class CouponService extends BaseService {
    * usage limit; that only happens once an order is actually placed, via
    * redeem() below.
    */
-  async apply(code, subtotal) {
-    const { coupon, discount } = await this._validateAndPrice(code, subtotal);
+  async apply(code, subtotal, user) {
+    const { coupon, discount } = await this._validateAndPrice(code, subtotal, user);
     return { code: coupon.code, discount };
   }
 
@@ -58,14 +66,28 @@ class CouponService extends BaseService {
    * the only place usedCount/usageHistory should change.
    */
   async redeem(code, subtotal, user) {
-    const { coupon, discount } = await this._validateAndPrice(code, subtotal);
+    const { coupon, discount } = await this._validateAndPrice(code, subtotal, user);
 
     coupon.usedCount = (coupon.usedCount || 0) + 1;
     coupon.usageHistory = coupon.usageHistory || [];
     coupon.usageHistory.push({ user: user?._id, customerName: user?.name || 'Guest', usedAt: new Date() });
     await coupon.save();
 
-    return { code: coupon.code, discount };
+    return {
+      code: coupon.code,
+      discount,
+      usageId: coupon.usageHistory[coupon.usageHistory.length - 1]?._id,
+    };
+  }
+
+  async release(code, usageId) {
+    const coupon = await this.repository.findOne({ code: code.toUpperCase() });
+    const usageHistory = coupon?.usageHistory || [];
+    const usage = usageHistory.id?.(usageId) || usageHistory.find((entry) => String(entry._id) === String(usageId));
+    if (!usage) return;
+    usage.deleteOne();
+    coupon.usedCount = Math.max(0, (coupon.usedCount || 0) - 1);
+    await coupon.save();
   }
 
   async listAll() {

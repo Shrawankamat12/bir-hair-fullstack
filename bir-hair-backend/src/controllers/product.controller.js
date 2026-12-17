@@ -15,6 +15,11 @@ exports.getProductsAdmin = asyncHandler(async (req, res) => {
 
 // GET /api/v1/products/:idOrSlug
 exports.getProduct = asyncHandler(async (req, res) => {
+  const product = await productService.getPublicByIdOrSlug(req.params.idOrSlug);
+  res.json({ success: true, data: product });
+});
+
+exports.getProductAdmin = asyncHandler(async (req, res) => {
   const product = await productService.getByIdOrSlug(req.params.idOrSlug);
   res.json({ success: true, data: product });
 });

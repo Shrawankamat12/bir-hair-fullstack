@@ -7,12 +7,12 @@ exports.getOptions = asyncHandler(async (_req, res) => {
 });
 
 exports.getOrderInfo = asyncHandler(async (req, res) => {
-  const data = await paymentService.getOrderInfo(req.params.orderNumber);
+  const data = await paymentService.getOrderInfo(req.params.orderNumber, req.user);
   res.json({ success: true, data });
 });
 
 exports.submitReference = asyncHandler(async (req, res) => {
-  const data = await paymentService.submitReference(req.params.orderNumber, req.body);
+  const data = await paymentService.submitReference(req.params.orderNumber, req.user, req.body);
   res.json({ success: true, data });
 });
 

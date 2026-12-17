@@ -24,7 +24,7 @@ const settingSchema = new mongoose.Schema({
   holdLlcEnabled: { type: Boolean, default: true },
   catalogCurrency: { type: String, enum: ['INR', 'USD'], default: 'INR', trim: true, uppercase: true },
   checkoutCurrency: { type: String, enum: ['INR', 'USD'], default: 'USD', trim: true, uppercase: true },
-  catalogToCheckoutRate: { type: Number, min: 0, default: null },
+  catalogToCheckoutRate: { type: Number, min: 0, default: 0.012 },
   codEnabled: { type: Boolean, default: true },
   // Tax
   taxRate: { type: Number, default: 0 }, taxLabel: { type: String, default: 'GST' },

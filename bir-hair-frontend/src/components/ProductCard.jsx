@@ -3,13 +3,13 @@ import { motion } from "framer-motion";
 import { FiHeart, FiEye, FiShoppingCart } from "react-icons/fi";
 import PhotoBlock from "./PhotoBlock";
 import StarRating from "./StarRating";
-import { rupee } from "../lib/format";
+import { formatCatalogAmount } from "../lib/format";
 import { resolveImageUrl } from "../lib/api";
 import { useStore } from "../context/StoreContext";
 import { useCompare } from "../context/CompareContext";
 
 export default function ProductCard({ product, style, onQuickView }) {
-  const { addToCart, toggleWishlist, isWishlisted } = useStore();
+  const { addToCart, toggleWishlist, isWishlisted, settings } = useStore();
   const { toggleCompare, isComparing } = useCompare();
   const wished = isWishlisted(product.id);
   const comparing = isComparing(product.id);
@@ -97,11 +97,11 @@ export default function ProductCard({ product, style, onQuickView }) {
           <div>
             {product.discountPct > 0 && (
               <span className="text-xs text-gray-400 line-through">
-                {rupee(product.mrp)}
+                {formatCatalogAmount(product.mrp, settings)}
               </span>
             )}
             <span className="block text-lg font-bold text-pink-600">
-              {rupee(product.price)}
+              {formatCatalogAmount(product.price, settings)}
             </span>
           </div>
 

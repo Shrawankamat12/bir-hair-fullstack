@@ -5,6 +5,8 @@ const generateOrderNumber = require('../utils/generateOrderNumber');
 const settingService = require('./setting.service');
 const paymentService = require('./payment.service');
 const couponService = require('./coupon.service');
+const cartService = require('./cart.service');
+const { buildPricedOrderItem } = require('../utils/product-availability');
 
 // Order statuses that mean "the stock is really gone" vs statuses that
 // mean "give it back". Used to decide whether a status change should
@@ -26,71 +28,127 @@ class OrderService extends BaseService {
     return subtotal > threshold ? 0 : flatRate;
   }
 
-  /**
-   * Validates that every item has enough stock. Throws a 400 AppError
-   * naming the first out-of-stock item if not — called before anything
-   * is written, so a failed order never partially decrements stock.
-   */
-  async _assertStockAvailable(items) {
+  async _buildCatalogItems(items) {
+    const seen = new Set();
+    const catalogItems = [];
+
     for (const item of items) {
-      const product = await productRepository.findById(item.productId);
-      if (!product) throw new AppError(`Product not found: ${item.productName || item.productId}`, 404);
-      if ((product.stock || 0) < item.quantity) {
-        throw new AppError(
-          `"${product.name}" only has ${product.stock || 0} in stock (you requested ${item.quantity})`,
-          400
+      const quantity = Number(item.quantity ?? item.qty);
+      const productId = String(item.productId || '');
+      const variantId = item.variantId || null;
+      const key = `${productId}:${variantId || ''}`;
+      if (seen.has(key)) {
+        throw new AppError('Order contains duplicate product options. Please refresh your cart.', 400);
+      }
+      seen.add(key);
+
+      const product = await productRepository.findById(productId);
+      const variant = variantId
+        ? product?.variants?.id?.(variantId) || product?.variants?.find?.((entry) => String(entry._id) === String(variantId))
+        : null;
+      catalogItems.push(buildPricedOrderItem(product, variant, quantity, variantId));
+    }
+
+    return catalogItems;
+  }
+
+  async _restoreReservedStock(items) {
+    for (const item of items) {
+      const filter = item.variantId
+        ? { _id: item.productId, 'variants._id': item.variantId }
+        : { _id: item.productId };
+      const path = item.variantId ? 'variants.$.stock' : 'stock';
+      try {
+        const restored = await productRepository.model.findOneAndUpdate(
+          filter,
+          { $inc: { [path]: item.quantity } },
+          { new: true }
         );
+        if (!restored) {
+          console.error(`Could not restore reserved stock for product ${item.productId}`);
+        }
+      } catch (error) {
+        console.error(`Could not restore reserved stock for product ${item.productId}:`, error.message);
       }
     }
   }
 
-  /**
-   * Atomically decrements stock for each item (guarded so it can never go
-   * negative even under concurrent orders) and writes an InventoryLog entry
-   * per product so the admin Inventory page shows exactly why stock moved.
-   */
-  async _decrementStock(items, orderId, userId) {
+  async _decrementStock(items) {
+    const reserved = [];
     for (const item of items) {
-      const updated = await productRepository.model.findOneAndUpdate(
-        { _id: item.productId, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
-        { new: true }
-      );
-
-      if (!updated) {
-        // Someone else's order beat us to the remaining stock between the
-        // pre-check and now — fail loudly instead of overselling silently.
-        throw new AppError(`"${item.productName}" just went out of stock — please remove it and try again`, 409);
+      const filter = {
+        _id: item.productId,
+        isActive: { $ne: false },
+        visibility: { $ne: 'hidden' },
+      };
+      const stockPath = item.variantId ? 'variants.$.stock' : 'stock';
+      if (item.variantId) {
+        filter.variants = { $elemMatch: { _id: item.variantId, stock: { $gte: item.quantity } } };
+      } else {
+        filter.stock = { $gte: item.quantity };
+      }
+      let updated;
+      try {
+        updated = await productRepository.model.findOneAndUpdate(
+          filter,
+          { $inc: { [stockPath]: -item.quantity } },
+          { new: true }
+        );
+      } catch (error) {
+        await this._restoreReservedStock(reserved);
+        throw error;
       }
 
-      await inventoryLogRepository.create({
-        product: item.productId,
-        delta: -item.quantity,
-        reason: 'order',
-        stockAfter: updated.stock,
-        adjustedBy: userId || undefined,
-        order: orderId,
-      }).catch(() => {}); // logging failure shouldn't fail the order
+      if (!updated) {
+        await this._restoreReservedStock(reserved);
+        throw new AppError(`"${item.productName}" just became unavailable. Please refresh your cart and try again.`, 409);
+      }
+
+      const variant = item.variantId ? updated.variants.id(item.variantId) : null;
+      reserved.push({ ...item, stockAfter: variant ? variant.stock : updated.stock });
+    }
+    return reserved;
+  }
+
+  async _recordStockChanges(items, orderId, userId) {
+    for (const item of items) {
+      try {
+        await inventoryLogRepository.create({
+          product: item.productId,
+          delta: -item.quantity,
+          reason: 'order',
+          stockAfter: item.stockAfter,
+          adjustedBy: userId,
+          order: orderId,
+        });
+      } catch (error) {
+        console.error('Could not write inventory log:', error.message);
+      }
     }
   }
 
   /** Adds back stock for every item on an order — used when an order is cancelled/returned. */
   async _restockItems(order, userId) {
     for (const item of order.items || []) {
-      const updated = await productRepository.model.findByIdAndUpdate(
-        item.productId,
-        { $inc: { stock: item.quantity } },
+      const filter = item.variantId
+        ? { _id: item.productId, 'variants._id': item.variantId }
+        : { _id: item.productId };
+      const stockPath = item.variantId ? 'variants.$.stock' : 'stock';
+      const updated = await productRepository.model.findOneAndUpdate(
+        filter,
+        { $inc: { [stockPath]: item.quantity } },
         { new: true }
       );
       if (!updated) continue;
 
+      const variant = item.variantId ? updated.variants.id(item.variantId) : null;
       await inventoryLogRepository.create({
         product: item.productId,
         delta: item.quantity,
         reason: 'return',
-        stockAfter: updated.stock,
+        stockAfter: variant ? variant.stock : updated.stock,
         adjustedBy: userId || undefined,
-      }).catch(() => {});
+      }).catch((error) => console.error('Could not write inventory log:', error.message));
     }
   }
 
@@ -102,9 +160,9 @@ class OrderService extends BaseService {
       shippingMethod,
       paymentMethod,
       couponCode,
-      orderSource = 'Website',
     } = payload;
 
+    if (!user?._id) throw new AppError('Sign in before placing an order.', 401);
     if (!items?.length) throw new AppError('Order must contain at least one item', 400);
     const settings = await settingService.get();
     const paymentOptions = await paymentService.getOptions();
@@ -127,36 +185,17 @@ class OrderService extends BaseService {
     const conversionRate = paymentOptions.conversionRate;
     const convert = (amount) => Math.round((Number(amount) * conversionRate + Number.EPSILON) * 100) / 100;
 
-    // Compute per-item pricing (finalPrice = unitPrice - discount, total = finalPrice * quantity)
-    const catalogItems = items.map((i) => {
-      const unitPrice = i.unitPrice ?? i.price ?? 0;
-      const discount = i.discount ?? 0;
-      const quantity = i.quantity ?? i.qty ?? 1;
-      const finalPrice = unitPrice - discount;
-      return {
-        ...i,
-        unitPrice,
-        discount,
-        quantity,
-        finalPrice,
-        total: finalPrice * quantity,
-      };
-    });
-
-    // Stock must be available BEFORE we touch the DB for real.
-    await this._assertStockAvailable(catalogItems);
+    const catalogItems = await this._buildCatalogItems(items);
 
     const catalogSubtotal = catalogItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
     const catalogProductDiscount = catalogItems.reduce((sum, i) => sum + i.discount * i.quantity, 0);
     const catalogNetSubtotal = catalogSubtotal - catalogProductDiscount;
 
-    // Coupon: re-validate server-side against the real subtotal (never trust
-    // a client-supplied discount amount) and only NOW consume a usage slot —
-    // a coupon typed into the cart and abandoned must not burn its limit.
     let couponDiscount = 0;
+    let couponPreview = null;
     if (couponCode) {
-      const redeemed = await couponService.redeem(couponCode, catalogNetSubtotal, user);
-      couponDiscount = redeemed.discount;
+      couponPreview = await couponService.apply(couponCode, catalogNetSubtotal, user);
+      couponDiscount = couponPreview.discount;
     }
 
     // Shipping + tax: read live from admin-configured Settings, not hardcoded numbers.
@@ -184,57 +223,85 @@ class OrderService extends BaseService {
       };
     });
 
-    const order = await this.repository.create({
-      user: user?._id || null,
-      isGuest: !user,
-      customerName: user?.name || shippingAddress?.fullName,
-      customerEmail: user?.email || shippingAddress?.email,
-      customerPhone: user?.phone || shippingAddress?.phone,
+    let order;
+    let couponReservation = null;
+    const reservedStock = await this._decrementStock(catalogItems);
+    try {
+      if (couponCode) {
+        couponReservation = await couponService.redeem(couponCode, catalogNetSubtotal, user);
+        if (couponReservation.discount !== couponPreview.discount) {
+          await this._releaseCoupon(couponCode, couponReservation);
+          couponReservation = null;
+          throw new AppError('Coupon terms changed. Please reapply the coupon and try again.', 409);
+        }
+      }
 
-      orderNumber: generateOrderNumber(),
-      orderSource,
-      orderStatus: 'pending',
+      order = await this.repository.create({
+        user: user._id,
+        isGuest: false,
+        customerName: user.name || shippingAddress?.fullName,
+        customerEmail: user.email,
+        customerPhone: user.phone || shippingAddress?.phone,
 
-      items: processedItems,
+        orderNumber: generateOrderNumber(),
+        orderSource: 'Website',
+        orderStatus: 'pending',
 
-      billingAddress: billingAddress || shippingAddress,
-      shippingAddress,
+        items: processedItems,
 
-      pricing: {
-        subtotal,
-        productDiscount,
-        couponCode: couponDiscount ? couponCode : undefined,
-        couponDiscount: convertedCouponDiscount,
-        shippingCharge,
-        tax,
-        taxRate: settings.taxRate || 0,
-        currency,
-        grandTotal,
-      },
+        billingAddress: billingAddress || shippingAddress,
+        shippingAddress,
 
-      payment: {
-        method,
-        status: 'pending',
-        currency,
-        baseAmount: grandTotal,
-        feePercent,
-        feeAmount,
-        payableAmount,
-        paymentLinkSnapshot: paymentConfig?.link || '',
-      },
+        pricing: {
+          subtotal,
+          productDiscount,
+          couponCode: couponCode || undefined,
+          couponDiscount: convertedCouponDiscount,
+          shippingCharge,
+          tax,
+          taxRate: settings.taxRate || 0,
+          currency,
+          grandTotal,
+        },
 
-      shipping: {
-        method: shippingMethod || 'standard',
-      },
+        payment: {
+          method,
+          status: 'pending',
+          currency,
+          baseAmount: grandTotal,
+          feePercent,
+          feeAmount,
+          payableAmount,
+          paymentLinkSnapshot: paymentConfig?.link || '',
+        },
 
-      isCOD: method === 'cod',
+        shipping: {
+          method: shippingMethod || 'standard',
+        },
+
+        isCOD: method === 'cod',
+      });
+    } catch (error) {
+      await this._restoreReservedStock(reservedStock);
+      if (couponReservation?.usageId) await this._releaseCoupon(couponCode, couponReservation);
+      throw error;
+    }
+
+    await this._recordStockChanges(reservedStock, order._id, user._id);
+    await cartService.clear(user._id).catch((error) => {
+      console.error(`Order ${order.orderNumber} was placed but the cart could not be cleared:`, error.message);
     });
 
-    // Stock is only decremented once the order document actually exists,
-    // so we always have an order to point the InventoryLog entries at.
-    await this._decrementStock(processedItems, order._id, user?._id);
-
     return order;
+  }
+
+  async _releaseCoupon(code, reservation) {
+    if (!reservation?.usageId) return;
+    try {
+      await couponService.release(code, reservation.usageId);
+    } catch (error) {
+      console.error(`Could not release coupon usage for ${code}:`, error.message);
+    }
   }
 
   async getMyOrders(userId) {
@@ -245,17 +312,12 @@ class OrderService extends BaseService {
    * Looks up an order by its Mongo _id or human orderNumber.
    *
    * `requestingUser` (optional) is the logged-in user making the request, if any —
-   * passed in from the `optionalAuth` middleware so this works for both guest
-   * checkout (order placed with no `user`) and logged-in customers.
+   * passed in from `optionalAuth` for legacy guest tracking and logged-in customers.
    *
-   * Ownership rule: if the order belongs to a registered account (`order.user`
-   * is set), only that same account may view it. Guest orders (`order.user`
-   * is null) have no account to restrict to, so they remain reachable by
-   * anyone who has the order id/number itself (the same behaviour the order
-   * confirmation and guest tracking flows already rely on). Any mismatch is
-   * reported as "Order not found" rather than "forbidden" so a logged-in user
-   * probing another customer's order id can't use the response to confirm it
-   * exists.
+   * Ownership rule: if the order belongs to a registered account, only that
+   * same account may view it. Legacy guest orders remain reachable by order
+   * id/number. Mismatches return "Order not found" to avoid confirming that
+   * another customer's order exists.
    *
    * Pass `{ bypassOwnership: true }` for internal/admin call sites (e.g. the
    * admin "ship order" action) where the caller has already been authorized

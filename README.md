@@ -38,7 +38,9 @@ npm run dev                 # usually http://localhost:5173
 ```
 Storefront categories, products, blog posts, site content, checkout and orders are connected to the backend APIs described in `bir-hair-backend/README.md`.
 
-The storefront and Admin now use the backend CMS and payment APIs. Before enabling USD checkout, an administrator must enter a verified catalog-to-checkout conversion rate in Admin → Settings; the app deliberately blocks checkout instead of estimating one. Admin-managed videos upload through `/api/v1/admin/media/video` and require Cloudinary credentials for persistent production storage (otherwise local files are served from backend uploads).
+The storefront and Admin use the backend CMS and payment APIs. The default checkout conversion is $0.012 per INR; an administrator should verify the configured rate in Admin → Settings before accepting payments. Checkout is blocked when the rate is missing or invalid. Customers must sign in before placing orders; prices, discounts, stock and order totals are recalculated by the backend. Admin-managed videos upload through `/api/v1/admin/media/video` and require Cloudinary credentials for persistent production storage (otherwise local files are served from backend uploads).
+
+Run backend business-logic tests with `npm test` from `bir-hair-backend`.
 
 ## Detailed docs
 - `bir-hair-backend/README.md` — sabhi models aur API routes ki full list

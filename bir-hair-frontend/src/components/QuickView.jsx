@@ -3,12 +3,12 @@ import { useState, useEffect } from 'react';
 import { FiX, FiHeart } from 'react-icons/fi';
 import PhotoBlock from './PhotoBlock';
 import StarRating from './StarRating';
-import { rupee } from '../lib/format';
+import { formatCatalogAmount } from '../lib/format';
 import { useStore } from '../context/StoreContext';
 import { useCompare } from '../context/CompareContext';
 
 export default function QuickView({ product, onClose }) {
-  const { addToCart, toggleWishlist, isWishlisted } = useStore();
+  const { addToCart, toggleWishlist, isWishlisted, settings } = useStore();
   const { toggleCompare, isComparing } = useCompare();
   const [qty, setQty] = useState(1);
 
@@ -40,8 +40,8 @@ export default function QuickView({ product, onClose }) {
                   <StarRating value={product.rating} /><span>{product.rating} ({product.reviews} reviews)</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  {product.discountPct > 0 && <span className="price-strike">{rupee(product.mrp)}</span>}
-                  <span className="price-now" style={{ fontSize: '1.5rem' }}>{rupee(product.price)}</span>
+                  {product.discountPct > 0 && <span className="price-strike">{formatCatalogAmount(product.mrp, settings)}</span>}
+                  <span className="price-now" style={{ fontSize: '1.5rem' }}>{formatCatalogAmount(product.price, settings)}</span>
                   {product.discountPct > 0 && <span className="badge badge-discount">-{product.discountPct}%</span>}
                 </div>
                 {product.description && <p style={{ color: 'rgba(74,44,42,0.68)', lineHeight: 1.6, fontSize: '0.92rem' }}>{product.description.slice(0, 180)}{product.description.length > 180 ? '…' : ''}</p>}
@@ -53,7 +53,11 @@ export default function QuickView({ product, onClose }) {
                 </div>
 
                 <div className="qv-actions">
-                  <button className="btn btn-gold" onClick={() => { addToCart(product, qty); onClose(); }}>Add to Cart</button>
+                  {product.hasVariants ? (
+                    <Link to={`/product/${product.id}`} className="btn btn-gold" onClick={onClose}>Choose options</Link>
+                  ) : (
+                    <button className="btn btn-gold" onClick={() => { addToCart(product, qty); onClose(); }}>Add to Cart</button>
+                  )}
                   <button className={`pdp-wish-btn ${isWishlisted(product.id) ? 'active' : ''}`} onClick={() => toggleWishlist(product)} aria-label="Wishlist"><FiHeart /></button>
                   <Link to={`/product/${product.id}`} className="btn btn-outline on-light" onClick={onClose}>Full Details</Link>
                 </div>

@@ -83,7 +83,7 @@ export default function Cart() {
                 <AnimatePresence>
                   {cart.map((item) => (
                     <motion.div
-                      key={item.id}
+                      key={`${item.id}-${item.variantId || 'default'}`}
                       layout
                       initial={{ opacity: 0, y: 14 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -135,7 +135,7 @@ export default function Cart() {
                           {/* Qty stepper */}
                           <div className="flex items-center rounded-full border border-gray-200 bg-[#fff8fa]">
                             <button
-                              onClick={() => updateQty(item.id, item.qty - 1)}
+                              onClick={() => updateQty(item.id, item.qty - 1, item.variantId)}
                               className="flex h-8 w-8 items-center justify-center text-gray-600 transition-colors hover:text-[#ef6c9d]"
                               aria-label="Decrease quantity"
                             >
@@ -143,7 +143,7 @@ export default function Cart() {
                             </button>
                             <span className="w-6 text-center text-sm font-semibold text-gray-900">{item.qty}</span>
                             <button
-                              onClick={() => updateQty(item.id, item.qty + 1)}
+                              onClick={() => updateQty(item.id, item.qty + 1, item.variantId)}
                               className="flex h-8 w-8 items-center justify-center text-gray-600 transition-colors hover:text-[#ef6c9d]"
                               aria-label="Increase quantity"
                             >
@@ -152,7 +152,7 @@ export default function Cart() {
                           </div>
 
                           <button
-                            onClick={() => removeFromCart(item.id)}
+                            onClick={() => removeFromCart(item.id, item.variantId)}
                             className="flex items-center gap-1.5 text-xs font-medium text-gray-400 transition-colors hover:text-[#e22467]"
                           >
                             <FiTrash2 size={13} />

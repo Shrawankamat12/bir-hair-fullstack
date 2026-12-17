@@ -65,13 +65,23 @@ export default function Wishlist() {
                       <div className="overflow-hidden rounded-2xl">
                         <ProductCard product={p} onQuickView={setQuickViewProduct} />
                       </div>
-                      <button
-                        onClick={() => addToCart(p)}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#ef6c9d]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#ef6c9d] shadow-sm transition-all duration-200 hover:border-transparent hover:bg-gradient-to-r hover:from-[#f58bb1] hover:to-[#e22467] hover:text-white hover:shadow-[0_10px_22px_rgba(226,36,103,0.3)]"
-                      >
-                        <FiShoppingBag size={15} />
-                        Move to Cart
-                      </button>
+                      {p.hasVariants ? (
+                        <Link
+                          to={`/product/${p.id}`}
+                          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#ef6c9d]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#ef6c9d] shadow-sm transition-all duration-200 hover:border-transparent hover:bg-gradient-to-r hover:from-[#f58bb1] hover:to-[#e22467] hover:text-white hover:shadow-[0_10px_22px_rgba(226,36,103,0.3)]"
+                        >
+                          <FiShoppingBag size={15} />
+                          Choose Options
+                        </Link>
+                      ) : (
+                        <button
+                          onClick={() => addToCart(p)}
+                          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#ef6c9d]/30 bg-white px-4 py-2.5 text-sm font-semibold text-[#ef6c9d] shadow-sm transition-all duration-200 hover:border-transparent hover:bg-gradient-to-r hover:from-[#f58bb1] hover:to-[#e22467] hover:text-white hover:shadow-[0_10px_22px_rgba(226,36,103,0.3)]"
+                        >
+                          <FiShoppingBag size={15} />
+                          Move to Cart
+                        </button>
+                      )}
                     </motion.div>
                   ))}
                 </AnimatePresence>

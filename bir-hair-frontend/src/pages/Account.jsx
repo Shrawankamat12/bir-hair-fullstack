@@ -20,7 +20,7 @@ import PhotoBlock from '../components/PhotoBlock';
 import { LineSkeleton } from '../components/Skeletons';
 import { EmptyState, ErrorState } from '../components/StateBlocks';
 import { useStore } from '../context/StoreContext';
-import { moneyExact, rupee } from '../lib/format';
+import { formatCatalogAmount, moneyExact } from '../lib/format';
 import { authApi, ordersApi, usersApi } from '../lib/resources';
 
 const TABS = [
@@ -57,7 +57,7 @@ function StatusPill({ status }) {
 
 export default function Account() {
   const [tab, setTab] = useState('Orders');
-  const { user, authChecked, logout, wishlist, showToast, showError } = useStore();
+  const { user, authChecked, logout, wishlist, settings, showToast, showError } = useStore();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState(null);
@@ -71,6 +71,14 @@ export default function Account() {
   useEffect(() => {
     if (authChecked && !user) navigate('/login', { state: { from: '/account' } });
   }, [authChecked, user, navigate]);
+
+  useEffect(() => {
+    if (!user) return;
+    const redirectTo = window.localStorage.getItem('bir-hair-auth-redirect');
+    if (!redirectTo) return;
+    window.localStorage.removeItem('bir-hair-auth-redirect');
+    if (redirectTo === '/checkout') navigate(redirectTo, { replace: true });
+  }, [user, navigate]);
 
   useEffect(() => {
     if (!user) return;
@@ -379,7 +387,7 @@ export default function Account() {
                           <PhotoBlock tone={p.tone} ratio="1/1" rounded={0} strands={false} src={p.image} alt={p.name} />
                           <div className="p-3">
                             <p className="truncate text-sm font-medium text-gray-800">{p.name}</p>
-                            {p.price != null && <p className="mt-1 text-sm font-bold text-gray-900">{rupee(p.price)}</p>}
+                            {p.price != null && <p className="mt-1 text-sm font-bold text-gray-900">{formatCatalogAmount(p.price, settings)}</p>}
                           </div>
                         </Link>
                       ))}

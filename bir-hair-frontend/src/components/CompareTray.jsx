@@ -1,17 +1,19 @@
 import { resolveImageUrl } from '../lib/api';
 import { Link } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
+import { useStore } from '../context/StoreContext';
 import { useCompare } from '../context/CompareContext';
-import { rupee } from '../lib/format';
+import { formatCatalogAmount } from '../lib/format';
 import StarRating from './StarRating';
 
 export default function CompareTray() {
   const { items, removeCompare, clearCompare, drawerOpen, setDrawerOpen } = useCompare();
+  const { settings } = useStore();
 
   if (items.length === 0 && !drawerOpen) return null;
 
   const rows = [
-    { label: 'Price', get: (p) => rupee(p.price) },
+    { label: 'Price', get: (p) => formatCatalogAmount(p.price, settings) },
     { label: 'Hair Type', get: (p) => p.hairType || '—' },
     { label: 'Texture', get: (p) => p.texture || '—' },
     { label: 'Length', get: (p) => (p.length ? `${p.length}"` : '—') },
