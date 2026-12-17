@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import BrandLogo from './BrandLogo.jsx';
 
 const icon = {
   dashboard: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
@@ -95,7 +96,7 @@ export default function Sidebar() {
   return (
     <aside className="admin-sidebar">
       <div className="admin-brand">
-        <img src="/logo.png" alt="B.I.R Hair Factory India" />
+        <BrandLogo />
         <div className="admin-brand-text">
           <div className="name">B.I.R Hair</div>
           <span className="tag">Admin Panel</span>

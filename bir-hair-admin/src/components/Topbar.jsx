@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
+import BrandLogo from './BrandLogo.jsx';
 
 const staticNotifications = [
   { id: 1, title: 'New order placed', time: '5 min ago' },
@@ -37,6 +38,10 @@ export default function Topbar() {
 
   return (
     <header className="admin-topbar">
+      <div className="admin-topbar-brand" aria-label="B.I.R Hair Factory India">
+        <BrandLogo />
+        <span>B.I.R Hair</span>
+      </div>
       <div className="admin-topbar-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />

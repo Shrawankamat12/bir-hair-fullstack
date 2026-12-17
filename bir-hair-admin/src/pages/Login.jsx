@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 import './Login.css';
 
 export default function Login() {
@@ -27,7 +28,7 @@ export default function Login() {
       <div className="login-panel">
         <div className="login-panel-inner">
           <div className="login-panel-brand">
-            <img src="/logo.png" alt="B.I.R Hair Factory India" />
+            <BrandLogo />
             <span>B.I.R Hair Factory India</span>
           </div>
           <div className="login-panel-copy">
@@ -41,7 +42,7 @@ export default function Login() {
       <div className="login-form-side">
         <form className="login-box" onSubmit={handleSubmit}>
           <div className="login-box-logo">
-            <img src="/logo.png" alt="B.I.R Hair Factory India" />
+            <BrandLogo />
           </div>
           <h1>Welcome back</h1>
           <p className="subtitle">Sign in to your admin account to continue</p>
