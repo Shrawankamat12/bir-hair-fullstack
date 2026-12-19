@@ -27,19 +27,34 @@ function usePrefersReducedMotion() {
  * fails) only that original hero is shown — the page degrades to exactly what it
  * looked like before this feature.
  */
-export default function HeroSlider({ existingSlide }) {
-  const { heroSlider, error } = useHeroSlider();
+export default function HeroSlider({ existingSlide, existingSlideLoading, existingSlideAvailable }) {
+  const { heroSlider, loading, error } = useHeroSlider();
   const model = useMemo(() => buildHeroModel(heroSlider, error), [heroSlider, error]);
 
   if (model.mode === 'hidden') return null;
 
+  const needsExistingSlide =
+    model.mode === 'legacy' || model.slides.some((slide) => slide.type === SLIDE.EXISTING);
+  if (loading || (needsExistingSlide && existingSlideLoading)) {
+    return (
+      <section
+        className="hs-loading"
+        role="status"
+        aria-label="Loading featured content"
+        aria-busy="true"
+      />
+    );
+  }
+  if (model.mode === 'legacy' && !existingSlideAvailable) return null;
+
   const slides =
     model.mode === 'carousel' ? model.slides : [{ key: SLIDE.EXISTING, type: SLIDE.EXISTING, media: [] }];
+  const availableExistingSlide = existingSlideAvailable ? existingSlide : null;
 
   return (
     <Carousel
       slides={slides}
-      existingSlide={existingSlide}
+      existingSlide={availableExistingSlide}
       autoplay={model.mode === 'carousel' && model.autoplay}
       interval={model.interval || 6000}
     />

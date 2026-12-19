@@ -5,6 +5,13 @@
   overflow-x: clip;
   background: #fff;
 }
+.hs-loading {
+  min-height: 500px;
+  background: linear-gradient(135deg, #fff9fb, #fff0f5 55%, #ffd9e7);
+}
+@media (min-width: 1024px) {
+  .hs-loading { min-height: 560px; }
+}
 .hs-viewport {
   overflow: hidden;
   touch-action: pan-y; /* browser keeps vertical scroll; we handle horizontal swipes */

@@ -1,4 +1,3 @@
-
 import cat1 from '../../assets/photos/cat-extensions.jpg';
 import cat2 from '../../assets/photos/cat-rawbundles.jpg';
 import cat3 from '../../assets/photos/cat-wigs.jpg';

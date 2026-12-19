@@ -1,7 +1,7 @@
 const { siteContentRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
 const { sanitizeHeroSlider } = require('../validators/heroSlider.validator');
-const { DEFAULT_HERO_SLIDER, SLIDE_TYPES, LIMITS } = require('../constants/heroSlider');
+const { DEFAULT_HERO_SLIDER, LIMITS } = require('../constants/heroSlider');
 
 
 
@@ -61,9 +61,7 @@ function toPublicView(admin) {
           title: m.title || '',
           order: m.order || 0,
         })),
-    }))
-    // A slide with every item switched off would render an empty frame — drop it.
-    .filter((s) => s.slideType === SLIDE_TYPES.EXISTING || s.media.length > 0);
+    }));
 
   return {
     configured: true,

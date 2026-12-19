@@ -36,7 +36,6 @@ import {
   useBlogs,
   useSiteContent,
 } from "../hooks/useStoreData";
-import heroModel from "../assets/photos/hero-model.jpg";
 import dealOfDayImg from "../assets/photos/deal-of-day.jpg";
 import factorySorting from "../assets/photos/factory-sorting.jpg";
 import factoryWefting from "../assets/photos/factory-wefting.jpg";
@@ -191,7 +190,7 @@ function ReelShareButton({ reel }) {
 
 export default function Home() {
   const { settings } = useStore();
-  const { siteContent: sc } = useSiteContent();
+  const { siteContent: sc, loading: siteContentLoading, error: siteContentError } = useSiteContent();
   const { categories } = useCategories();
   const { collections } = useCollections();
 
@@ -234,6 +233,7 @@ export default function Home() {
   };
 
   const hero = sc?.hero || {};
+  const heroImage = resolveImageUrl(hero.image);
   const heroBadges = hero.badges?.length
     ? hero.badges
     : [
@@ -674,12 +674,13 @@ export default function Home() {
       the model off (no legs/lower body visible). Anchoring flush at
       bottom-0 lets object-contain show the full image within the
       container's height, uncropped. */}
-                <img
-                  src={resolveImageUrl(hero.image) || heroModel}
-                  alt="Luxury hair model"
-                  fetchPriority="high"
-                  decoding="async"
-                  className="
+                {heroImage && (
+                  <img
+                    src={heroImage}
+                    alt="Luxury hair model"
+                    fetchPriority="high"
+                    decoding="async"
+                    className="
       absolute
       bottom-0
       left-1/2
@@ -690,7 +691,8 @@ export default function Home() {
       object-contain
       object-bottom
     "
-                />
+                   />
+                 )}
               </div>
 
               {/* ================= RATING CARD ================= */}
@@ -779,7 +781,11 @@ export default function Home() {
   return (
     <>
       {/* ========================= HERO ========================= */}
-      <HeroSlider existingSlide={existingHero} />
+      <HeroSlider
+        existingSlide={existingHero}
+        existingSlideLoading={siteContentLoading}
+        existingSlideAvailable={!!sc && !siteContentError}
+      />
 
       {/* ========================================================= */}
       {/* TRUST / FEATURE STRIP */}
