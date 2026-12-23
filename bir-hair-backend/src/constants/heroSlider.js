@@ -1,4 +1,5 @@
 const SLIDE_TYPES = Object.freeze({
+  IMAGE: 'image',
   EXISTING: 'existing-hero',
   IMAGE_VIDEO_IMAGE: 'image-video-image',
   CONTENT_GALLERY: 'content-gallery',
@@ -6,10 +7,13 @@ const SLIDE_TYPES = Object.freeze({
   INSTAGRAM_MULTI: 'instagram-multi',
 });
 
-const HERO_SLIDE_TYPES = Object.values(SLIDE_TYPES);
-const MEDIA_TYPES = Object.freeze(['image', 'video', 'instagram']);
+// New writes accept exactly this image-only shape. Legacy types remain in
+// SLIDE_TYPES only so existing documents can still be returned as reads.
+const HERO_SLIDE_TYPES = Object.freeze([SLIDE_TYPES.IMAGE]);
+const MEDIA_TYPES = Object.freeze(['image']);
 
 const SLIDE_RULES = Object.freeze({
+  [SLIDE_TYPES.IMAGE]: { maxByType: { image: 1 }, maxTotal: 1 },
   [SLIDE_TYPES.EXISTING]: { maxByType: {}, maxTotal: 0 },
   [SLIDE_TYPES.IMAGE_VIDEO_IMAGE]: { maxByType: { image: 2, video: 1 }, maxTotal: 3 },
   [SLIDE_TYPES.CONTENT_GALLERY]: { maxByType: { image: 6 }, maxTotal: 6 },
@@ -41,62 +45,39 @@ const DEFAULT_HERO_SLIDER = Object.freeze({
   autoplayInterval: LIMITS.autoplayDefault,
   slides: [
     {
-      slideType: SLIDE_TYPES.EXISTING,
-      title: '', description: '', ctaLabel: '', ctaUrl: '',
-      media: [],
+      slideType: SLIDE_TYPES.IMAGE,
+      title: 'Luxury Hair That Defines',
+      description: 'Premium quality hair extensions, wigs and more.',
+      ctaLabel: 'Shop Now',
+      ctaUrl: '/shop',
+      media: [
+        { mediaType: 'image', url: '', thumbnail: '', alt: 'Natural human hair', title: 'Luxury hair', order: 0, enabled: true },
+      ],
       order: 0,
       enabled: true,
     },
     {
-      slideType: SLIDE_TYPES.IMAGE_VIDEO_IMAGE,
-      title: '', description: '', ctaLabel: '', ctaUrl: '',
+      slideType: SLIDE_TYPES.IMAGE,
+      title: 'Natural Human Hair',
+      description: 'Extensions and bundles in straight, wavy and curly textures.',
+      ctaLabel: 'Shop the Collection',
+      ctaUrl: '/shop',
       media: [
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Natural human hair, styled look', title: 'Left image', order: 0, enabled: true },
-        { mediaType: 'video', url: '', thumbnail: '', alt: 'B.I.R Hair brand video', title: 'Center video', order: 1, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Natural human hair, close-up of texture', title: 'Right image', order: 2, enabled: true },
+        { mediaType: 'image', url: '', thumbnail: '', alt: 'Natural human hair bundles', title: 'Hair collection', order: 0, enabled: true },
       ],
       order: 1,
       enabled: true,
     },
     {
-      slideType: SLIDE_TYPES.CONTENT_GALLERY,
-      title: 'Natural Human Hair, Beautifully Made',
-      description: 'Extensions, bundles, closures and wigs in straight, wavy and curly textures — made in our Delhi factory.',
-      ctaLabel: 'Shop the Collection',
-      ctaUrl: '/shop',
+      slideType: SLIDE_TYPES.IMAGE,
+      title: 'Beautifully Made in India',
+      description: 'Closures, frontals and wigs crafted for a flawless finish.',
+      ctaLabel: 'Explore Wigs',
+      ctaUrl: '/shop/wigs',
       media: [
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Hair extensions', title: 'Hair extensions', order: 0, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Raw hair bundles', title: 'Raw hair bundles', order: 1, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Wigs', title: 'Wigs', order: 2, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Closures and frontals', title: 'Closures and frontals', order: 3, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Blonde hair', title: 'Blonde hair', order: 4, enabled: true },
-        { mediaType: 'image', url: '', thumbnail: '', alt: 'Bulk hair', title: 'Bulk hair', order: 5, enabled: true },
+        { mediaType: 'image', url: '', thumbnail: '', alt: 'Premium human hair wigs', title: 'Wigs', order: 0, enabled: true },
       ],
       order: 2,
-      enabled: true,
-    },
-    {
-      slideType: SLIDE_TYPES.INSTAGRAM_SINGLE,
-      title: 'Featured Reel',
-      description: 'Watch the latest from B.I.R Hair India Factory on Instagram.',
-      ctaLabel: '', ctaUrl: '',
-      media: [
-        { mediaType: 'instagram', url: INSTAGRAM_URLS.reel, thumbnail: '', alt: 'Instagram Reel from B.I.R Hair India Factory', title: 'Featured Reel', order: 0, enabled: true },
-      ],
-      order: 3,
-      enabled: true,
-    },
-    {
-      slideType: SLIDE_TYPES.INSTAGRAM_MULTI,
-      title: 'From Our Instagram',
-      description: 'Swipe through our latest videos.',
-      ctaLabel: '', ctaUrl: '',
-      media: [
-        { mediaType: 'instagram', url: INSTAGRAM_URLS.video1, thumbnail: '', alt: 'Instagram video 1 from B.I.R Hair India Factory', title: 'Video 1', order: 0, enabled: true },
-        { mediaType: 'instagram', url: INSTAGRAM_URLS.video2, thumbnail: '', alt: 'Instagram video 2 from B.I.R Hair India Factory', title: 'Video 2', order: 1, enabled: true },
-        { mediaType: 'instagram', url: INSTAGRAM_URLS.video3, thumbnail: '', alt: 'Instagram video 3 from B.I.R Hair India Factory', title: 'Video 3', order: 2, enabled: true },
-      ],
-      order: 4,
       enabled: true,
     },
   ],

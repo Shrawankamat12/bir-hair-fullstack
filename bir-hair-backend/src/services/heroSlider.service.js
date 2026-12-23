@@ -42,26 +42,79 @@ function toPublicView(admin) {
     return { configured: true, enabled: false, autoplay: false, autoplayInterval: admin.autoplayInterval, slides: [] };
   }
 
-  const slides = admin.slides
+  const legacy = admin.slides.some((s) => s.slideType !== 'image');
+  let sourceSlides = admin.slides
     .filter((s) => s.enabled !== false)
-    .map((s) => ({
-      slideType: s.slideType,
+    .slice()
+    .sort(byOrder);
+
+  // Read compatibility: never mutate legacy MongoDB documents. Expose only
+  // three image-only slides to the storefront, filling missing images so the
+  // frontend can apply its bundled fallback photography.
+  if (legacy) {
+    const imageUrls = [];
+    sourceSlides.forEach((s) => {
+      (Array.isArray(s.media) ? s.media : []).forEach((m) => {
+        if (m.enabled !== false && m.mediaType === 'image' && m.url && imageUrls.length < 3) {
+          imageUrls.push(m.url);
+        }
+      });
+    });
+
+    sourceSlides = Array.from({ length: 3 }, (_, i) => {
+      const source = sourceSlides[i] || {};
+      return {
+        slideType: 'image',
+        title: source.title || '',
+        description: source.description || '',
+        ctaLabel: source.ctaLabel || '',
+        ctaUrl: source.ctaUrl || '',
+        order: i,
+        enabled: true,
+        media: [{
+          mediaType: 'image',
+          url: imageUrls[i] || '',
+          thumbnail: '',
+          alt: source.title || 'Natural human hair',
+          title: source.title || `Hair slide ${i + 1}`,
+          order: 0,
+          enabled: true,
+        }],
+      };
+    });
+  } else {
+    sourceSlides = sourceSlides.slice(0, 3);
+  }
+
+  const slides = Array.from({ length: 3 }, (_, i) => {
+    const s = sourceSlides[i] || {
+      slideType: 'image',
+      title: '',
+      description: '',
+      ctaLabel: '',
+      ctaUrl: '',
+      order: i,
+      enabled: true,
+      media: [],
+    };
+    const images = (Array.isArray(s.media) ? s.media : []).filter((m) => m.enabled !== false && m.mediaType === 'image');
+    return {
+      slideType: 'image',
       title: s.title || '',
       description: s.description || '',
       ctaLabel: s.ctaLabel || '',
       ctaUrl: s.ctaUrl || '',
-      order: s.order || 0,
-      media: s.media
-        .filter((m) => m.enabled !== false && (m.mediaType !== 'instagram' || m.url))
-        .map((m) => ({
-          mediaType: m.mediaType,
-          url: m.url || '',
-          thumbnail: m.thumbnail || '',
-          alt: m.alt || '',
-          title: m.title || '',
-          order: m.order || 0,
-        })),
-    }));
+      order: i,
+      media: [{
+        mediaType: 'image',
+        url: images[0]?.url || '',
+        thumbnail: images[0]?.thumbnail || '',
+        alt: images[0]?.alt || s.title || 'Natural human hair',
+        title: images[0]?.title || s.title || `Hair slide ${i + 1}`,
+        order: 0,
+      }],
+    };
+  });
 
   return {
     configured: true,
@@ -115,7 +168,7 @@ class HeroSliderService {
   }
 
   /**
-   * Write the default five-slide configuration. Refuses (409) when a hero slider
+   * Write the default three-image configuration. Refuses (409) when a hero slider
    * already exists, so production data is never overwritten by accident.
    * `force` is only ever passed by the CLI script (`npm run seed:hero -- --force`).
    */

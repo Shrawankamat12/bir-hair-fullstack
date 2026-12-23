@@ -47,6 +47,23 @@ function SlideBody({ slide, si, errs, patch, setMedia, addMedia, removeMedia, mo
     thumbnail: errs[`slides[${si}].media[${mi}].thumbnail`],
   });
 
+  if (type === 'image') {
+    const media = slide.media?.[0] || blankMedia('image');
+    return (
+      <div className="flex flex-col gap-5">
+        <TextFields slide={slide} si={si} errs={errs} onChange={patch} />
+        <ImageItem
+          heading="Slide image"
+          m={media}
+          errs={mErr(0)}
+          onChange={(v) => setMedia(0, v)}
+          showCaption
+        />
+        <p className="text-[12px] text-ink-faint">If no image is uploaded or the URL is missing, the storefront uses a bundled B.I.R Hair photo.</p>
+      </div>
+    );
+  }
+
   if (type === 'existing-hero') {
     return (
       <div className="rounded-lg bg-brand-gradient-soft p-4 text-[13.5px] text-ink">
@@ -241,7 +258,7 @@ export default function HeroSliderManager() {
     setIniting(true);
     try {
       apply(await initHeroSlider());
-      toast.success('Default 5-slide hero created');
+      toast.success('Default three-image hero created');
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Could not create the default hero');
       if (err?.response?.status === 409) load();
@@ -262,12 +279,12 @@ export default function HeroSliderManager() {
   if (!configured) {
     return (
       <>
-        <PageHeader title="Hero Slider" subtitle="Manage the five slides of the homepage hero." />
+        <PageHeader title="Hero Slider" subtitle="Manage the three image slides of the homepage hero." />
         <Card>
           <EmptyState
             title="The hero slider hasn’t been set up yet"
-            hint="Your storefront is still showing your original hero banner. Create the default five-slide setup to start managing it here. Existing content is never overwritten."
-            action={canEdit ? <Button onClick={initialize} loading={initing}>Create default 5-slide setup</Button> : <p className="text-xs text-ink-faint">Ask an administrator to set this up.</p>}
+            hint="Your storefront is still showing the original hero fallback. Create the default three-image setup to start managing it here. Existing content is never overwritten."
+            action={canEdit ? <Button onClick={initialize} loading={initing}>Create default 3-image setup</Button> : <p className="text-xs text-ink-faint">Ask an administrator to set this up.</p>}
           />
         </Card>
       </>
@@ -278,7 +295,7 @@ export default function HeroSliderManager() {
     <>
       <PageHeader
         title="Hero Slider"
-        subtitle="Control the five slides at the top of your homepage. Changes appear on the storefront after you save and refresh."
+        subtitle="Control the three image slides at the top of your homepage. Changes appear on the storefront after you save and refresh."
         actions={(
           <>
             <Button as="a" href={STOREFRONT_URL} target="_blank" rel="noopener noreferrer" variant="secondary">View storefront ↗</Button>
@@ -335,16 +352,16 @@ export default function HeroSliderManager() {
 
         {draft.slides.map((slide, si) => {
           const meta = SLIDE_META[slide.slideType];
-          const isOpen = !!open[slide.slideType];
+          const isOpen = !!open[si];
           const slideHasErr = Object.keys(clientErrors).some((k) => k.startsWith(`slides[${si}]`));
           return (
-            <Card key={slide.slideType} padded={false} className={slide.enabled === false ? 'opacity-70' : ''}>
+            <Card key={`hero-slide-${si}`} padded={false} className={slide.enabled === false ? 'opacity-70' : ''}>
               <div className="flex items-center gap-3 px-5 py-4 flex-wrap">
                 <span className="h-8 w-8 shrink-0 rounded-full bg-brand-gradient text-white text-sm font-bold flex items-center justify-center">{si + 1}</span>
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => setOpen((o) => ({ ...o, [slide.slideType]: !o[slide.slideType] }))}
+                  onClick={() => setOpen((o) => ({ ...o, [si]: !o[si] }))}
                   className="text-left flex-1 min-w-[220px]"
                 >
                   <div className="flex items-center gap-2 flex-wrap">
@@ -358,7 +375,6 @@ export default function HeroSliderManager() {
                   <button type="button" disabled={si === 0} onClick={() => setDraft((d) => ({ ...d, slides: move(d.slides, si, -1) }))} aria-label={`Move slide ${si + 1} up`} className="text-xs text-ink-faint hover:text-ink disabled:opacity-30">↑ Up</button>
                   <button type="button" disabled={si === draft.slides.length - 1} onClick={() => setDraft((d) => ({ ...d, slides: move(d.slides, si, 1) }))} aria-label={`Move slide ${si + 1} down`} className="text-xs text-ink-faint hover:text-ink disabled:opacity-30">↓ Down</button>
                   <Switch checked={slide.enabled !== false} onChange={(v) => patchSlide(si, { enabled: v })} label="Enabled" />
-                  <Button type="button" size="sm" variant="subtle" onClick={() => setOpen((o) => ({ ...o, [slide.slideType]: !o[slide.slideType] }))}>{isOpen ? 'Close' : 'Edit'}</Button>
                 </div>
               </div>
               {isOpen && (

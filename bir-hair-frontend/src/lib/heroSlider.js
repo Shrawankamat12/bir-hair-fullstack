@@ -2,6 +2,7 @@ import { resolveImageUrl } from './api';
 
 // Slide types — must match bir-hair-backend/src/constants/heroSlider.js
 export const SLIDE = Object.freeze({
+  IMAGE: 'image',
   EXISTING: 'existing-hero',
   IMAGE_VIDEO_IMAGE: 'image-video-image',
   CONTENT_GALLERY: 'content-gallery',
@@ -57,42 +58,41 @@ export function isExternalUrl(url) {
  *  - 'carousel' : ordered, sanitised slides
  */
 export function buildHeroModel(data, error) {
-  if (error || !data || !data.configured) return { mode: 'legacy' };
+  if (error || !data || !data.configured) return { mode: 'fallback' };
   if (data.enabled === false) return { mode: 'hidden' };
 
-  const slides = (Array.isArray(data.slides) ? data.slides : [])
-    .filter((s) => s && KNOWN.has(s.slideType))
-    .map((s) => {
-      const media = (Array.isArray(s.media) ? s.media : [])
-        .map((m) => {
-          const base = {
-            mediaType: m.mediaType,
-            url: safeUrl(m.url),
-            thumbnail: resolveImageUrl(safeUrl(m.thumbnail)) || '',
-            alt: m.alt || '',
-            title: m.title || '',
-          };
-          if (m.mediaType === 'image') return { ...base, url: resolveImageUrl(base.url) || '' };
-          if (m.mediaType === 'instagram') {
-            const info = parseInstagramUrl(m.url);
-            return info ? { ...base, url: info.href, instagram: info } : null;
-          }
-          return base; // video: resolved at play time (YouTube/Vimeo/file)
-        })
-        .filter(Boolean);
-      return {
-        key: s.slideType,
-        type: s.slideType,
-        title: s.title || '',
-        description: s.description || '',
-        ctaLabel: s.ctaLabel || '',
-        ctaUrl: safeUrl(s.ctaUrl),
-        media,
-      };
-    })
-    .filter((s) => s.type === SLIDE.EXISTING || s.media.length > 0);
+  const source = (Array.isArray(data.slides) ? data.slides : [])
+    .filter((s) => s && (KNOWN.has(s.slideType) || s.slideType === SLIDE.IMAGE));
 
-  if (!slides.length) return { mode: 'legacy' };
+  const imageUrls = [];
+  source.forEach((s) => {
+    (Array.isArray(s.media) ? s.media : []).forEach((m) => {
+      if (m?.mediaType === 'image' && safeUrl(m.url) && imageUrls.length < 3) {
+        imageUrls.push(resolveImageUrl(safeUrl(m.url)) || '');
+      }
+    });
+  });
+
+  // Every render shape is exactly three enabled image slides. Legacy text is
+  // retained for useful conversion in the first three positions.
+  const slides = Array.from({ length: 3 }, (_, i) => {
+    const s = source[i] || {};
+    return {
+      key: `image-${i}`,
+      type: SLIDE.IMAGE,
+      title: s.title || '',
+      description: s.description || '',
+      ctaLabel: s.ctaLabel || '',
+      ctaUrl: safeUrl(s.ctaUrl),
+      media: [{
+        mediaType: 'image',
+        url: imageUrls[i] || '',
+        thumbnail: '',
+        alt: s.title || s.description || 'Natural human hair',
+        title: s.title || `Hair slide ${i + 1}`,
+      }],
+    };
+  });
   const interval = Number(data.autoplayInterval);
   return {
     mode: 'carousel',

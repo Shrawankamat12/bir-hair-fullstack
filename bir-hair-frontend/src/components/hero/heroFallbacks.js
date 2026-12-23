@@ -13,6 +13,7 @@ import v2 from '../../assets/photos/insta-2.jpg';
 import v3 from '../../assets/photos/p-tara-wavywig.jpg';
 
 export const FALLBACK = {
+  slides: [left, cat1, reel],
   sides: [left, right],
   videoPoster: poster,
   gallery: [cat1, cat2, cat3, cat4, cat5, cat6],

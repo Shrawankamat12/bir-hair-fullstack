@@ -3,6 +3,10 @@
 // these checks only give instant feedback before a save round-trip.
 
 export const SLIDE_META = {
+  image: {
+    label: 'Image slide',
+    help: 'One full-width image with optional heading, description and call-to-action.',
+  },
   'existing-hero': {
     label: 'Existing hero',
     help: 'Your original homepage hero. Its text, image and buttons are edited in Website Content → Hero Banner.',
@@ -26,7 +30,7 @@ export const SLIDE_META = {
 };
 
 export const LIMITS = { title: 160, description: 600, ctaLabel: 40, mediaText: 160, minSec: 3, maxSec: 30 };
-export const MAX_MEDIA = { 'content-gallery': 6, 'instagram-multi': 8, 'instagram-single': 1 };
+export const MAX_MEDIA = { image: 1, 'content-gallery': 6, 'instagram-multi': 8, 'instagram-single': 1 };
 
 const UNSAFE = /[\s\u0000-\u001f\u007f\\]/;
 const IG_PATH = /^\/(?:[A-Za-z0-9_.]{1,30}\/)?(?:reel|reels|p|tv)\/[A-Za-z0-9_-]{5,40}\/?$/;
@@ -61,24 +65,39 @@ export const blankMedia = (mediaType, extra = {}) => ({
 
 // Server config -> editable draft (adds React keys; guarantees the 3 fixed slots on slide 2).
 export function toDraft(cfg) {
+  const source = (cfg.slides || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  const imageUrls = [];
+  source.forEach((slide) => {
+    (slide.media || []).forEach((media) => {
+      if (media.mediaType === 'image' && media.url && imageUrls.length < 3) imageUrls.push(media.url);
+    });
+  });
+
+  const slides = Array.from({ length: 3 }, (_, i) => {
+    const old = source[i] || {};
+    return {
+      _k: uid(),
+      slideType: 'image',
+      title: old.title || '',
+      description: old.description || '',
+      ctaLabel: old.ctaLabel || '',
+      ctaUrl: old.ctaUrl || '',
+      enabled: old.enabled !== false,
+      order: i,
+      media: [blankMedia('image', {
+        url: imageUrls[i] || '',
+        alt: old.title || 'Natural human hair',
+        title: old.title || `Hair slide ${i + 1}`,
+      })],
+    };
+  });
+
   return {
     version: cfg.version,
     enabled: cfg.enabled,
     autoplay: cfg.autoplay,
     autoplayInterval: cfg.autoplayInterval,
-    slides: (cfg.slides || []).map((s) => {
-      let media = (s.media || []).map((m) => ({ ...m, _k: uid() }));
-      if (s.slideType === 'image-video-image') {
-        const imgs = media.filter((m) => m.mediaType === 'image');
-        const vid = media.find((m) => m.mediaType === 'video');
-        media = [
-          imgs[0] || blankMedia('image', { title: 'Left image' }),
-          vid || blankMedia('video', { title: 'Center video' }),
-          imgs[1] || blankMedia('image', { title: 'Right image' }),
-        ];
-      }
-      return { ...s, media };
-    }),
+    slides,
   };
 }
 
@@ -89,18 +108,16 @@ export function toPayload(d) {
     enabled: d.enabled,
     autoplay: d.autoplay,
     autoplayInterval: d.autoplayInterval,
-    slides: d.slides.map((s, si) => ({
-      slideType: s.slideType,
+    slides: d.slides.slice(0, 3).map((s, si) => ({
+      slideType: 'image',
       title: s.title || '',
       description: s.description || '',
       ctaLabel: s.ctaLabel || '',
       ctaUrl: s.ctaUrl || '',
       enabled: s.enabled !== false,
       order: si,
-      media: s.slideType === 'existing-hero'
-        ? []
-        : s.media.map((m, mi) => ({
-            mediaType: m.mediaType,
+      media: (s.media || []).slice(0, 1).map((m, mi) => ({
+            mediaType: 'image',
             url: (m.url || '').trim(),
             thumbnail: (m.thumbnail || '').trim(),
             alt: m.alt || '',
@@ -119,6 +136,7 @@ export function validateDraft(d) {
   if (!Number.isFinite(sec) || sec < LIMITS.minSec || sec > LIMITS.maxSec) {
     e.autoplayInterval = `Use between ${LIMITS.minSec} and ${LIMITS.maxSec} seconds`;
   }
+  if (!Array.isArray(d.slides) || d.slides.length !== 3) e.slides = 'Exactly three image slides are required';
   if (d.enabled && !d.slides.some((s) => s.enabled !== false)) e.slides = 'Enable at least one slide, or turn off the hero section';
 
   d.slides.forEach((s, si) => {
