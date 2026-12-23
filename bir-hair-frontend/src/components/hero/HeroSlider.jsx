@@ -5,8 +5,6 @@ import { buildHeroModel, SLIDE } from '../../lib/heroSlider';
 import HeroImageVideoImage from './HeroImageVideoImage';
 import HeroContentGallery from './HeroContentGallery';
 import { HeroInstagramSingle, HeroInstagramMulti } from './HeroInstagram';
-import { SafeImg, HeroHeading, HeroCta } from './HeroShared';
-import { FALLBACK } from './heroFallbacks';
 import './hero.css';
 
 function usePrefersReducedMotion() {
@@ -35,7 +33,9 @@ export default function HeroSlider({ existingSlide, existingSlideLoading, existi
 
   if (model.mode === 'hidden') return null;
 
-  if (loading) {
+  const needsExistingSlide =
+    model.mode === 'legacy' || model.slides.some((slide) => slide.type === SLIDE.EXISTING);
+  if (loading || (needsExistingSlide && existingSlideLoading)) {
     return (
       <section
         className="hs-loading"
@@ -45,66 +45,23 @@ export default function HeroSlider({ existingSlide, existingSlideLoading, existi
       />
     );
   }
-  const slides = model.mode === 'carousel'
-    ? model.slides
-    : Array.from({ length: 3 }, (_, i) => ({
-        key: `fallback-${i}`,
-        type: SLIDE.IMAGE,
-        title: i === 0 ? 'Luxury Hair That Defines' : i === 1 ? 'Natural Human Hair' : 'Beautifully Made in India',
-        description: i === 0
-          ? 'Premium quality hair extensions, wigs and more.'
-          : i === 1
-            ? 'Extensions and bundles in straight, wavy and curly textures.'
-            : 'Closures, frontals and wigs crafted for a flawless finish.',
-        ctaLabel: i === 2 ? 'Explore Wigs' : i === 1 ? 'Shop the Collection' : 'Shop Now',
-        ctaUrl: i === 2 ? '/shop/wigs' : i === 1 ? '/shop' : '/shop',
-        media: [{ mediaType: 'image', url: '', alt: '' }],
-      }));
+  if (model.mode === 'legacy' && !existingSlideAvailable) return null;
+
+  const slides =
+    model.mode === 'carousel' ? model.slides : [{ key: SLIDE.EXISTING, type: SLIDE.EXISTING, media: [] }];
 
   return (
     <Carousel
       slides={slides}
-      existingSlide={null}
+      existingSlide={existingSlideAvailable ? existingSlide : null}
       autoplay={model.mode === 'carousel' && model.autoplay}
       interval={model.interval || 6000}
     />
   );
 }
 
-function HeroImageSlide({ slide, priority, index }) {
-  const media = slide.media?.[0];
-  const fallback = FALLBACK.slides[index] || FALLBACK.slides[0];
-  return (
-    <section className={`hs-image-slide hs-image-slide--${index + 1}`}>
-      <SafeImg
-        src={media?.url}
-        fallback={fallback}
-        alt={media?.alt || slide.title || 'Natural human hair'}
-        loading={priority ? 'eager' : 'lazy'}
-        className="hs-image-slide__image"
-      />
-      <div className="hs-image-slide__shade" aria-hidden="true" />
-      {(slide.title || slide.description || slide.ctaLabel) && (
-        <div className="hs-image-slide__content">
-          <div className="hs-image-slide__copy">
-            {slide.title && <h1 className="hs-image-slide__title">{slide.title}</h1>}
-            {slide.description && <p className="hs-image-slide__description">{slide.description}</p>}
-            {slide.ctaLabel && slide.ctaUrl && (
-              <div className="hs-image-slide__cta">
-                <HeroCta label={slide.ctaLabel} url={slide.ctaUrl} />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function renderSlide(slide, props) {
   switch (slide.type) {
-    case SLIDE.IMAGE:
-      return <HeroImageSlide slide={slide} {...props} />;
     case SLIDE.IMAGE_VIDEO_IMAGE:
       return <HeroImageVideoImage slide={slide} {...props} />;
     case SLIDE.CONTENT_GALLERY:
@@ -267,7 +224,7 @@ function Carousel({ slides, existingSlide, autoplay, interval }) {
               >
                 {slide.type === SLIDE.EXISTING
                   ? existingSlide
-                  : renderSlide(slide, { active: isActive, priority: near, onMediaActive, index: i })}
+                  : renderSlide(slide, { active: isActive, priority: near, onMediaActive })}
               </div>
             );
           })}

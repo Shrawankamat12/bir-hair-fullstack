@@ -228,7 +228,6 @@ export default function HeroSliderManager() {
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const patchSlide = (si, patch) => setDraft((d) => ({ ...d, slides: d.slides.map((s, i) => (i === si ? { ...s, ...patch } : s)) }));
   const mapMedia = (si, fn) => setDraft((d) => ({ ...d, slides: d.slides.map((s, i) => (i === si ? { ...s, media: fn(s.media) } : s)) }));
-
   const save = async () => {
     if (errorCount) {
       toast.error('Please fix the highlighted fields first');
@@ -258,7 +257,7 @@ export default function HeroSliderManager() {
     setIniting(true);
     try {
       apply(await initHeroSlider());
-      toast.success('Default three-image hero created');
+      toast.success('Default 5-slide hero created');
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Could not create the default hero');
       if (err?.response?.status === 409) load();
@@ -279,12 +278,12 @@ export default function HeroSliderManager() {
   if (!configured) {
     return (
       <>
-        <PageHeader title="Hero Slider" subtitle="Manage the three image slides of the homepage hero." />
+        <PageHeader title="Hero Slider" subtitle="Manage the five slides of the homepage hero." />
         <Card>
           <EmptyState
             title="The hero slider hasn’t been set up yet"
-            hint="Your storefront is still showing the original hero fallback. Create the default three-image setup to start managing it here. Existing content is never overwritten."
-            action={canEdit ? <Button onClick={initialize} loading={initing}>Create default 3-image setup</Button> : <p className="text-xs text-ink-faint">Ask an administrator to set this up.</p>}
+            hint="Your storefront is still showing your original hero banner. Create the default five-slide setup to start managing it here. Existing content is never overwritten."
+            action={canEdit ? <Button onClick={initialize} loading={initing}>Create default 5-slide setup</Button> : <p className="text-xs text-ink-faint">Ask an administrator to set this up.</p>}
           />
         </Card>
       </>
@@ -295,7 +294,7 @@ export default function HeroSliderManager() {
     <>
       <PageHeader
         title="Hero Slider"
-        subtitle="Control the three image slides at the top of your homepage. Changes appear on the storefront after you save and refresh."
+        subtitle="Control the five slides at the top of your homepage. Changes appear on the storefront after you save and refresh."
         actions={(
           <>
             <Button as="a" href={STOREFRONT_URL} target="_blank" rel="noopener noreferrer" variant="secondary">View storefront ↗</Button>

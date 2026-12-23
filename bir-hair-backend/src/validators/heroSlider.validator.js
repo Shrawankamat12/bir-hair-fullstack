@@ -101,16 +101,13 @@ function validateHeroSlider(input) {
     }
   }
 
-  if (!Array.isArray(input.slides) || input.slides.length !== 3) {
-    fail('slides', 'Exactly three image slides are required');
-    return { value: null, errors };
-  }
-  if (input.slides.length > 3) {
-    fail('slides', 'Exactly three image slides are required');
+  if (!Array.isArray(input.slides) || input.slides.length !== 5) {
+    fail('slides', 'Exactly five hero slides are required');
     return { value: null, errors };
   }
 
   const slides = [];
+  const seenTypes = new Set();
 
   sortByOrder(input.slides).forEach((rawSlide, si) => {
     const p = `slides[${si}]`;
@@ -124,6 +121,11 @@ function validateHeroSlider(input) {
       fail(`${p}.slideType`, `Slide type must be one of: ${HERO_SLIDE_TYPES.join(', ')}`);
       return;
     }
+    if (seenTypes.has(slideType)) {
+      fail(`${p}.slideType`, `Only one "${slideType}" slide is allowed`);
+      return;
+    }
+    seenTypes.add(slideType);
     const slide = {
       slideType,
       title: '',
@@ -134,6 +136,12 @@ function validateHeroSlider(input) {
       order: slides.length,
       enabled: bool(rawSlide.enabled, true, `${p}.enabled`, 'Slide enabled'),
     };
+
+    // Slide 1 is the storefront's original hero, managed in Website Content.
+    if (slideType === SLIDE_TYPES.EXISTING) {
+      slides.push(slide);
+      return;
+    }
 
     slide.title = text(rawSlide.title, LIMITS.title, `${p}.title`, 'Heading');
     slide.description = text(rawSlide.description, LIMITS.description, `${p}.description`, 'Description');
@@ -154,17 +162,6 @@ function validateHeroSlider(input) {
     }
 
     const rules = SLIDE_RULES[slideType];
-    if (slideType === SLIDE_TYPES.IMAGE && rawMedia.length === 0) {
-      slide.media.push({
-        mediaType: 'image',
-        url: '',
-        thumbnail: '',
-        alt: text('', LIMITS.mediaText, `${p}.media[0].alt`, 'Alt text'),
-        title: text('', LIMITS.mediaText, `${p}.media[0].title`, 'Title'),
-        order: 0,
-        enabled: true,
-      });
-    }
     if (rawMedia.length > rules.maxTotal) {
       fail(`${p}.media`, `This slide type allows at most ${rules.maxTotal} media item(s)`);
     }
@@ -222,6 +219,9 @@ function validateHeroSlider(input) {
     slides.push(slide);
   });
 
+  if (!seenTypes.has(SLIDE_TYPES.EXISTING)) {
+    fail('slides', 'The existing hero slide (Slide 1) cannot be removed');
+  }
   if (enabled && slides.length && !slides.some((s) => s.enabled)) {
     fail('slides', 'Enable at least one slide, or turn off the whole hero section');
   }

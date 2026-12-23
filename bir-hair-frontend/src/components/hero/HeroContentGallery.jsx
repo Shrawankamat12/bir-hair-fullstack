@@ -3,7 +3,7 @@ import { FALLBACK } from './heroFallbacks';
 
 // Slide 3 — heading + copy + CTA beside an even, staggered photo collage.
 export default function HeroContentGallery({ slide, priority }) {
-  const images = slide.media.filter((m) => m.mediaType === 'image').slice(0, 6);
+  const images = slide.media.filter((m) => m.mediaType === 'image').slice(0, 3);
   const cols = Math.min(3, Math.max(1, images.length));
   const columns = Array.from({ length: cols }, (_, c) =>
     images.map((m, i) => ({ m, i })).filter(({ i }) => i % cols === c)
