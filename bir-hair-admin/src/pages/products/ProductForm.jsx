@@ -65,6 +65,9 @@ const empty = {
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
+  seoShareImage: "",
+  seoCanonicalUrl: "",
+  seoNoIndex: false,
   hasVariants: false,
   variants: [],
 };
@@ -871,6 +874,15 @@ export default function ProductForm() {
                   onChange={(e) => set("seoKeywords", e.target.value)}
                 />
               </FormField>
+              <FormField label="Canonical URL (optional)" className="col-span-2" hint="Use an absolute HTTPS URL only when this product has a preferred canonical page">
+                <Input type="url" value={values.seoCanonicalUrl} onChange={(e) => set("seoCanonicalUrl", e.target.value)} placeholder="https://birhairfactory.com/product/product-slug" />
+              </FormField>
+              <FormField label="Social sharing image" className="col-span-2">
+                <SingleImageUpload value={values.seoShareImage} onChange={(v) => set("seoShareImage", v)} label="Sharing image" />
+              </FormField>
+              <div className="col-span-2">
+                <Switch checked={values.seoNoIndex} onChange={(v) => set("seoNoIndex", v)} label="Noindex this product" />
+              </div>
             </div>
           )}
         </div>

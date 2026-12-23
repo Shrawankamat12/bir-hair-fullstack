@@ -15,6 +15,7 @@ const {
   mongoSanitize,
 } = require('./middleware/security.middleware');
 const { apiLimiter } = require('./middleware/rateLimiter.middleware');
+const seoController = require('./controllers/seo.controller');
 const logger = require('./config/logger');
 const path = require('path');
 
@@ -100,6 +101,9 @@ app.use(
     { stream: logger.stream }
   )
 );
+
+app.get('/sitemap.xml', seoController.sitemap);
+app.get('/robots.txt', seoController.robots);
 
 // Static uploads
 const uploadsPath = path.join(__dirname, 'uploads');

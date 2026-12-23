@@ -58,7 +58,7 @@ export default function CompareTray() {
                     {items.map((p) => (
                       <th key={p.id} className="compare-col-head">
                         {p.image && <img src={resolveImageUrl(p.image)} alt={p.name} style={{ width: '100%', aspectRatio: '1/1', objectFit: 'cover', borderRadius: 12, marginBottom: 10 }} />}
-                        <Link to={`/product/${p.id}`} style={{ fontWeight: 700, color: 'var(--brown)', display: 'block' }} onClick={() => setDrawerOpen(false)}>{p.name}</Link>
+                        <Link to={`/product/${encodeURIComponent(p.slug || p.id)}`} style={{ fontWeight: 700, color: 'var(--brown)', display: 'block' }} onClick={() => setDrawerOpen(false)}>{p.name}</Link>
                         <StarRating value={p.rating} size={12} />
                         <button className="compare-remove" onClick={() => removeCompare(p.id)}>Remove</button>
                       </th>

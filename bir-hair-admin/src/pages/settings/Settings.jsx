@@ -18,7 +18,7 @@ const TABS = [
 
 const empty = {
   storeName: '', storeEmail: '', storePhone: '', storeAddress: '', logo: '', favicon: '',
-  seoTitle: '', seoDescription: '', seoKeywords: '',
+  seoTitle: '', seoDescription: '', seoKeywords: '', seoShareImage: '', seoCanonicalBase: '', seoNoIndex: false,
   freeShippingThreshold: '', flatShippingRate: '', expressShippingRate: '', shippingZones: '',
   paymentGateway: 'External payment links', bluevinePaymentLink: '',
   paypalPaymentLink: 'https://paypal.me/Blessinghairexports', paypalFeePercent: 8.5, paypalEnabled: true,
@@ -42,7 +42,9 @@ export default function Settings() {
     getSettings().then((data) => {
       setValues({ ...empty, ...data });
       configureCurrency(data);
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch((err) => {
+      toast.error(err?.response?.data?.message || 'Could not load website settings.');
+    }).finally(() => setLoading(false));
   }, []);
 
   const set = (k, v) => setValues((s) => ({ ...s, [k]: v }));
@@ -55,7 +57,7 @@ export default function Settings() {
       configureCurrency(saved);
       toast.success('Settings saved');
     }
-    catch { toast.error('Could not reach settings endpoint — changes were not persisted.'); }
+    catch (err) { toast.error(err?.response?.data?.message || 'Settings were not saved.'); }
     finally { setSaving(false); }
   };
 
@@ -82,6 +84,15 @@ export default function Settings() {
               <FormField label="Default SEO Title" className="col-span-2"><Input value={values.seoTitle} onChange={(e) => set('seoTitle', e.target.value)} /></FormField>
               <FormField label="Default SEO Description" className="col-span-2"><Textarea value={values.seoDescription} onChange={(e) => set('seoDescription', e.target.value)} /></FormField>
               <FormField label="Default SEO Keywords" className="col-span-2"><Input value={values.seoKeywords} onChange={(e) => set('seoKeywords', e.target.value)} /></FormField>
+              <FormField label="Canonical site URL" className="col-span-2" hint="HTTPS origin for canonical URLs, e.g. https://birhairfactory.com">
+                <Input type="url" value={values.seoCanonicalBase} onChange={(e) => set('seoCanonicalBase', e.target.value)} placeholder="https://birhairfactory.com" />
+              </FormField>
+              <FormField label="Social sharing image" className="col-span-2">
+                <SingleImageUpload value={values.seoShareImage} onChange={(v) => set('seoShareImage', v)} label="Sharing image" />
+              </FormField>
+              <div className="col-span-2">
+                <Switch checked={!values.seoNoIndex} onChange={(v) => set('seoNoIndex', !v)} label="Allow indexing of public pages by search engines" />
+              </div>
             </div>
           )}
           {tab === 'shipping' && (

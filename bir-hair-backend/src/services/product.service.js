@@ -2,6 +2,7 @@ const slugify = require('slugify');
 const BaseService = require('./base.service');
 const AppError = require('../utils/AppError');
 const { productRepository } = require('../repositories');
+const validateSeoFields = require('../utils/seo-fields');
 
 class ProductService extends BaseService {
   constructor() {
@@ -25,10 +26,19 @@ class ProductService extends BaseService {
 
   async getByIdOrSlug(idOrSlug) {
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(idOrSlug);
-    const filter = isObjectId ? { _id: idOrSlug } : { slug: idOrSlug };
-    const product = await this.repository.findOne(filter, {
-      populate: { path: 'category', select: 'name slug' },
-    });
+    const product = isObjectId
+      ? await this.repository.findOne({ _id: idOrSlug }, {
+          populate: { path: 'category', select: 'name slug' },
+        })
+      : await this.repository.findOne({ slug: idOrSlug }, {
+          populate: { path: 'category', select: 'name slug' },
+        }) || await this.repository.findOne({ previousSlugs: idOrSlug }, {
+          populate: { path: 'category', select: 'name slug' },
+        });
+    /*
+     * Current slugs take precedence over aliases so a historical slug cannot
+     * shadow a newly created canonical product URL.
+     */
     if (!product) throw new AppError('Product not found', 404);
     return product;
   }
@@ -74,13 +84,27 @@ class ProductService extends BaseService {
   }
 
   async create(payload) {
-    const body = { ...this.normalize(payload), slug: slugify(payload.name, { lower: true, strict: true }) };
+    validateSeoFields(payload);
+    const body = {
+      ...this.normalize(payload),
+      slug: slugify(payload.slug || payload.name, { lower: true, strict: true }),
+    };
     return this.repository.create(body);
   }
 
   async updateById(id, payload) {
+    validateSeoFields(payload);
     const body = this.normalize(payload);
-    if (body.name) body.slug = slugify(body.name, { lower: true, strict: true });
+    const existing = await this.repository.findById(id, { select: 'slug previousSlugs' });
+    if (!existing) throw new AppError('Product not found', 404);
+    if (body.slug) body.slug = slugify(body.slug, { lower: true, strict: true });
+    else if (body.name) body.slug = slugify(body.name, { lower: true, strict: true });
+    if (body.slug && body.slug !== existing.slug) {
+      body.previousSlugs = [...new Set([...(existing.previousSlugs || []), existing.slug])]
+        .filter((slug) => slug !== body.slug);
+    } else {
+      delete body.previousSlugs;
+    }
     return super.updateById(id, body, { new: true, runValidators: true });
   }
 

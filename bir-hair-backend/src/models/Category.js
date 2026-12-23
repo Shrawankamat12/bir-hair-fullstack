@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const categorySchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   slug: { type: String, required: true, unique: true, lowercase: true },
+  previousSlugs: { type: [String], default: [] },
   tag: { type: String },       // e.g. "Tape-in · I-Tip · U-Tip"
   tone: { type: String },      // gold, brown, beige, espresso, cream
   image: { type: String },     // URL / uploaded path
@@ -20,8 +21,12 @@ const categorySchema = new mongoose.Schema({
   seoTitle: { type: String },
   seoDescription: { type: String },
   seoKeywords: { type: String },
+  seoShareImage: { type: String },
+  seoCanonicalUrl: { type: String },
+  seoNoIndex: { type: Boolean, default: false },
 }, { timestamps: true });
 
 categorySchema.index({ parentId: 1 });
+categorySchema.index({ previousSlugs: 1 });
 
 module.exports = mongoose.model('Category', categorySchema);

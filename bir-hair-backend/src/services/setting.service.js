@@ -1,5 +1,6 @@
 const { settingRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
+const validateSeoFields = require('../utils/seo-fields');
 
 const DEFAULT_INR_TO_USD_RATE = 0.012;
 
@@ -24,11 +25,23 @@ class SettingService {
   }
 
   async update(payload) {
+    validateSeoFields(payload);
     if (payload.catalogCurrency !== undefined && !['INR', 'USD'].includes(String(payload.catalogCurrency).toUpperCase())) {
       throw new AppError('catalogCurrency must be INR or USD.', 400);
     }
     if (payload.checkoutCurrency !== undefined && String(payload.checkoutCurrency).toUpperCase() !== 'USD') {
       throw new AppError('Customer checkout currency must be USD.', 400);
+    }
+
+    if (payload.seoCanonicalBase) {
+      try {
+        const canonical = new URL(payload.seoCanonicalBase);
+        if (canonical.protocol !== 'https:' || canonical.pathname !== '/' || canonical.search || canonical.hash) {
+          throw new Error('Invalid canonical origin');
+        }
+      } catch {
+        throw new AppError('seoCanonicalBase must be an HTTPS site origin without a path.', 400);
+      }
     }
 
     if (payload.catalogToCheckoutRate !== undefined && payload.catalogToCheckoutRate !== '') {
@@ -75,6 +88,12 @@ class SettingService {
       storeAddress: settings.storeAddress,
       logo: settings.logo,
       favicon: settings.favicon,
+      seoTitle: settings.seoTitle,
+      seoDescription: settings.seoDescription,
+      seoKeywords: settings.seoKeywords,
+      seoShareImage: settings.seoShareImage,
+      seoCanonicalBase: settings.seoCanonicalBase,
+      seoNoIndex: settings.seoNoIndex === true,
 
       freeShippingThreshold: settings.freeShippingThreshold ?? 15000,
       flatShippingRate: settings.flatShippingRate ?? 15,

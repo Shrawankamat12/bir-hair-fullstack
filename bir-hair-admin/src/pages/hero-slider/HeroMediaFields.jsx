@@ -106,8 +106,8 @@ export function VideoItem({ m, errs = {}, onChange }) {
       </div>
       <div>
         <span className={label}>Video link</span>
-        <Input type="url" value={m.url || ''} onChange={(e) => onChange({ url: e.target.value })} placeholder="https://… (hosted MP4, YouTube or Vimeo link)" error={!!errs.url} />
-        <p className="mt-1 text-[11.5px] text-ink-faint">The video plays when a visitor presses the play button. Leave empty to show only the cover image.</p>
+        <Input type="url" value={m.url || ''} onChange={(e) => onChange({ url: e.target.value })} placeholder="MP4, YouTube, Vimeo, Instagram or Facebook URL" error={!!errs.url} />
+        <p className="mt-1 text-[11.5px] text-ink-faint">Supported video URLs are detected and embedded safely. Instagram/Facebook availability depends on the post privacy and platform embedding settings. Add a poster for graceful fallback.</p>
         <Err msg={errs.url} />
       </div>
       <ImageInput value={m.thumbnail} onChange={(thumbnail) => onChange({ thumbnail })} title="Cover image (poster)" error={errs.thumbnail} />

@@ -1,4 +1,4 @@
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import PhotoBlock from '../components/PhotoBlock';
 import { BlockSkeleton, LineSkeleton } from '../components/Skeletons';
@@ -6,11 +6,16 @@ import { ErrorState } from '../components/StateBlocks';
 import { useBlog, useBlogs } from '../hooks/useStoreData';
 import NewsletterForm from '../components/NewsletterForm';
 import { createWhatsAppShareLink } from '../lib/whatsapp';
+import SEO, { SITE_URL } from '../components/SEO';
+import { resolveImageUrl } from '../lib/api';
+import { useStore } from '../context/StoreContext';
+import NotFound from './NotFound';
 
 export default function BlogDetail() {
   const { id } = useParams();
   const { blog: post, loading, error, refetch } = useBlog(id);
   const { blogs } = useBlogs();
+  const { settings } = useStore();
 
   if (loading) {
     return (
@@ -31,12 +36,44 @@ export default function BlogDetail() {
     );
   }
 
-  if (!post) return <Navigate to="/404" replace />;
+  if (!post) return <NotFound />;
 
   const related = blogs.filter((b) => b.id !== id).slice(0, 3);
+  const siteUrl = settings.seoCanonicalBase || SITE_URL;
+  const canonicalUrl = `${siteUrl.replace(/\/+$/, '')}/journal/${encodeURIComponent(post.id)}`;
+  const articleDescription = post.seoDescription || post.excerpt || (post.content || '').slice(0, 160);
+  const articleSchema = {
+    '@type': 'Article',
+    headline: post.title,
+    description: articleDescription,
+    image: resolveImageUrl(post.img),
+    datePublished: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
+    author: { '@type': 'Organization', name: 'B.I.R Hair Team' },
+    mainEntityOfPage: canonicalUrl,
+  };
+  const breadcrumbSchema = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl.replace(/\/+$/, '')}/` },
+      { '@type': 'ListItem', position: 2, name: 'Journal', item: `${siteUrl.replace(/\/+$/, '')}/journal` },
+      { '@type': 'ListItem', position: 3, name: post.title, item: canonicalUrl },
+    ],
+  };
 
   return (
     <>
+      <SEO
+        title={post.seoTitle || `${post.title} | B.I.R Hair Journal`}
+        description={articleDescription}
+        image={post.seoShareImage || resolveImageUrl(post.img)}
+        imageAlt={post.title}
+        canonical={post.seoCanonicalUrl || canonicalUrl}
+        keywords={post.seoKeywords}
+        noindex={settings.seoNoIndex === true || post.seoNoIndex}
+        ogType="article"
+        siteUrl={settings.seoCanonicalBase}
+        structuredData={[articleSchema, breadcrumbSchema]}
+      />
       <PageHeader crumbs={[{ label: 'Journal', to: '/journal' }, { label: post.title }]} title={post.title} lede={`${post.cat} · ${post.date}`} />
       <div className="section">
         <div className="container">

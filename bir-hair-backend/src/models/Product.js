@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   slug: { type: String, required: true, unique: true, lowercase: true },
+  previousSlugs: { type: [String], default: [] },
   sku: { type: String, required: true, unique: true },
   category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
   texture: { type: String },        // Straight, Body Wave, Deep Curly...
@@ -54,6 +55,9 @@ const productSchema = new mongoose.Schema({
   seoTitle: { type: String },
   seoDescription: { type: String },
   seoKeywords: { type: String },
+  seoShareImage: { type: String },
+  seoCanonicalUrl: { type: String },
+  seoNoIndex: { type: Boolean, default: false },
 
   featured: { type: Boolean, default: false },
 
@@ -91,5 +95,6 @@ productSchema.index({ isActive: 1, visibility: 1, bestSeller: 1 });
 productSchema.index({ isActive: 1, visibility: 1, flashSale: 1 });
 productSchema.index({ isActive: 1, visibility: 1, recommended: 1 });
 productSchema.index({ tags: 1 });
+productSchema.index({ previousSlugs: 1 });
 
 module.exports = mongoose.model('Product', productSchema);

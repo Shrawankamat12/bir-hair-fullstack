@@ -9,6 +9,8 @@ const settingSchema = new mongoose.Schema({
   logo: String, favicon: String,
   // SEO
   seoTitle: String, seoDescription: String, seoKeywords: String,
+  seoShareImage: String, seoCanonicalBase: String,
+  seoNoIndex: { type: Boolean, default: false },
   // Shipping
   freeShippingThreshold: { type: Number, default: 15000 },
   flatShippingRate: { type: Number, default: 15 },

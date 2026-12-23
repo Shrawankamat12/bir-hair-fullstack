@@ -22,7 +22,7 @@ export default function CategoryCircle({ cat, variant = 'circle' }) {
   if (variant === 'card') {
     return (
       <Link
-        to={`/shop?category=${cat.slug}`}
+        to={`/category/${encodeURIComponent(cat.slug)}`}
         className="group flex flex-col items-center gap-3 text-center"
       >
         {/* Gradient ring wrapper */}
@@ -83,7 +83,7 @@ export default function CategoryCircle({ cat, variant = 'circle' }) {
   // ---------- CIRCLE VARIANT ----------
   return (
     <Link
-      to={`/shop?category=${cat.slug}`}
+      to={`/category/${encodeURIComponent(cat.slug)}`}
       className="group flex flex-col items-center gap-2.5 text-center"
     >
       <div

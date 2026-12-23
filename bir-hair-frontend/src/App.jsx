@@ -6,6 +6,8 @@ import Footer from './components/Footer';
 import Toast from './components/Toast';
 import CompareTray from './components/CompareTray';
 import WhatsAppQuickContact from './components/WhatsAppQuickContact';
+import SEO, { SITE_URL } from './components/SEO';
+import { useStore } from './context/StoreContext';
 
 import Home from './pages/Home';
 
@@ -74,6 +76,38 @@ function RouteFallback() {
   );
 }
 
+const PAGE_META = {
+  '/': ['B.I.R Hair India Factory | Premium Indian Remy Hair', 'Shop factory-direct Indian Remy hair extensions, wigs, closures and raw hair bundles from Delhi.'],
+  '/shop': ['Shop Premium Indian Human Hair | B.I.R Hair', 'Explore human hair extensions, bundles, wigs and closures from B.I.R Hair India Factory.'],
+  '/about': ['About B.I.R Hair India Factory', 'Learn about B.I.R Hair India Factory, our Delhi team, and our hair manufacturing and export operations.'],
+  '/contact': ['Contact B.I.R Hair India Factory', 'Contact B.I.R Hair for product support, orders, wholesale and export enquiries.'],
+  '/wholesale': ['Wholesale Hair Extensions | B.I.R Hair', 'Explore wholesale human hair products and contact B.I.R Hair about bulk orders and export support.'],
+  '/journal': ['Hair Care Journal | B.I.R Hair', 'Read hair care guidance, product education and company updates from B.I.R Hair India Factory.'],
+  '/factory': ['Our Factory | B.I.R Hair India Factory', 'Discover how B.I.R Hair prepares and quality-checks human hair products in Delhi, India.'],
+  '/faq': ['Frequently Asked Questions | B.I.R Hair', 'Find answers about B.I.R Hair products, orders, shipping, returns and wholesale enquiries.'],
+};
+
+function DefaultSEO() {
+  const { pathname } = useLocation();
+  const { settings } = useStore();
+  const isDynamic = /^\/(?:product\/|journal\/|category\/)/.test(pathname) || pathname === '/shop';
+  const meta = PAGE_META[pathname] || ['B.I.R Hair India Factory', 'Explore premium human hair products and services from B.I.R Hair India Factory.'];
+  const noindex = settings.seoNoIndex === true || /^\/(?:cart|checkout|login|reset-password|account|wishlist|search|order-confirmation)(?:\/|$)/.test(pathname);
+
+  return (
+    <SEO
+      title={pathname === '/' ? (settings.seoTitle || meta[0]) : meta[0]}
+      description={pathname === '/' ? (settings.seoDescription || meta[1]) : meta[1]}
+      keywords={settings.seoKeywords}
+      image={settings.seoShareImage}
+      canonical={`${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}${pathname}`}
+      siteUrl={settings.seoCanonicalBase}
+      noindex={noindex}
+      suppress={isDynamic}
+    />
+  );
+}
+
 
 /* ============================================================
    APP
@@ -83,6 +117,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <DefaultSEO />
 
       <Navbar />
 
@@ -99,6 +134,11 @@ export default function App() {
             {/* SHOP */}
             <Route
               path="/shop"
+              element={<Shop />}
+            />
+
+            <Route
+              path="/category/:slug"
               element={<Shop />}
             />
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { FiX } from 'react-icons/fi';
 import PageHeader from '../components/PageHeader';
 import ProductCard from '../components/ProductCard';
@@ -12,6 +12,10 @@ import {
   useProducts, useCategories, useSubCategories, useBrands, useCollections, useAttributes,
 } from '../hooks/useStoreData';
 import { useRecentlyViewedList } from '../hooks/useRecentlyViewed';
+import SEO, { SITE_URL } from '../components/SEO';
+import { resolveImageUrl } from '../lib/api';
+import { useStore } from '../context/StoreContext';
+import NotFound from './NotFound';
 
 // Length is a numeric field on the product (inches), so it stays a computed bucket rather than
 // an admin-managed list — there is no "min/max inches" field on the Attribute model to map to.
@@ -23,12 +27,14 @@ const LENGTHS = [
 ];
 
 export default function Shop() {
+  const { slug: routeCategorySlug } = useParams();
   const { products, loading, error, refetch } = useProducts({ limit: 100 });
   const recentlyViewed = useRecentlyViewedList();
   const [searchParams] = useSearchParams();
+  const { settings } = useStore();
 
   // ---- Admin-managed filter sources (Categories, Sub Categories, Brands, Collections, Attributes) ----
-  const { categories } = useCategories();
+  const { categories, loading: categoriesLoading, error: categoriesError } = useCategories();
   const { brands } = useBrands();
   const { collections } = useCollections();
   const { attributes: hairTypeAttrs } = useAttributes('hairType');
@@ -49,8 +55,12 @@ export default function Shop() {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const activeCategory = categories.find((c) => c.id === cat);
+  const activeCategory = categories.find((c) => c.id === cat || c.slug === routeCategorySlug);
   const { subcategories } = useSubCategories(activeCategory?._id);
+
+  useEffect(() => {
+    if (routeCategorySlug) setCat(routeCategorySlug);
+  }, [routeCategorySlug]);
 
   // Pre-select a collection when arriving from a Home page "Shop by Collection" link
   useEffect(() => {
@@ -79,7 +89,23 @@ export default function Shop() {
 
   const activeFilterCount = [cat, subCat, brand, collection, hairType, texture, length, color, rating].filter(Boolean).length
     + (maxPrice < 35000 ? 1 : 0);
-
+  const categoryPath = activeCategory?.slug
+    ? `/category/${encodeURIComponent(activeCategory.slug)}`
+    : '/shop';
+  const pageTitle = activeCategory
+    ? activeCategory.seoTitle || `${activeCategory.name} Hair Products | B.I.R Hair`
+    : 'Shop Premium Indian Human Hair | B.I.R Hair';
+  const pageDescription = activeCategory
+    ? activeCategory.seoDescription || activeCategory.description || `Shop ${activeCategory.name} products from B.I.R Hair India Factory.`
+    : 'Explore human hair extensions, bundles, wigs and closures from B.I.R Hair India Factory.';
+  const breadcrumbSchema = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}/` },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}/shop` },
+      ...(activeCategory ? [{ '@type': 'ListItem', position: 3, name: activeCategory.name, item: `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}${categoryPath}` }] : []),
+    ],
+  };
   const filtered = useMemo(() => {
     let list = products.filter((p) => {
       if (cat && p.category !== cat) return false;
@@ -100,6 +126,9 @@ export default function Shop() {
     if (sort === 'newest') list = [...list].sort((a, b) => (b.newArrival || b.badge === 'New') - (a.newArrival || a.badge === 'New'));
     return list;
   }, [products, cat, subCat, brand, collection, hairType, texture, length, color, rating, maxPrice, sort]);
+  if (routeCategorySlug && !categoriesLoading && !categoriesError && !activeCategory) {
+    return <NotFound />;
+  }
 
   const filterPanel = (
     <>
@@ -213,9 +242,9 @@ export default function Shop() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Shop' }]}
-        title="The Complete Collection"
-        lede="Virgin, remy &amp; raw hair, hand-inspected at our Delhi factory."
+        crumbs={activeCategory ? [{ label: 'Shop', to: '/shop' }, { label: activeCategory.name }] : [{ label: 'Shop' }]}
+        title={activeCategory?.name || 'The Complete Collection'}
+        lede={activeCategory?.description || 'Virgin, remy & raw hair, hand-inspected at our Delhi factory.'}
       />
 
       <div className="sticky-toolbar shop-toolbar-sticky">
@@ -236,6 +265,16 @@ export default function Shop() {
       </div>
 
       <div className="section shop-section">
+        <SEO
+          title={pageTitle}
+          description={pageDescription}
+          image={activeCategory?.seoShareImage ? resolveImageUrl(activeCategory.seoShareImage) : resolveImageUrl(activeCategory?.image) || settings.seoShareImage}
+          canonical={`${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}${categoryPath}`}
+          keywords={activeCategory?.seoKeywords || settings.seoKeywords}
+          noindex={settings.seoNoIndex === true || activeCategory?.seoNoIndex === true}
+          siteUrl={settings.seoCanonicalBase}
+          structuredData={[breadcrumbSchema]}
+        />
         <div className="container shop-layout">
           <aside className="shop-filters glass">
             {filterPanel}

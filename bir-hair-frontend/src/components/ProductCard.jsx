@@ -23,7 +23,7 @@ export default function ProductCard({ product, style, onQuickView }) {
       transition={{ duration: 0.3 }}
     >
       <Link
-        to={`/product/${product.id}`}
+        to={`/product/${encodeURIComponent(product.slug || product.id)}`}
         className="relative block h-56 overflow-hidden"
       >
         <PhotoBlock
@@ -87,7 +87,7 @@ export default function ProductCard({ product, style, onQuickView }) {
       </Link>
 
       <div className="space-y-2 p-3">
-        <Link to={`/product/${product.id}`}>
+        <Link to={`/product/${encodeURIComponent(product.slug || product.id)}`}>
           <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-pink-600">
             {product.name}
           </h3>
@@ -112,7 +112,7 @@ export default function ProductCard({ product, style, onQuickView }) {
               where ProductDetail.jsx resolves the selected variant properly. */}
           {product.hasVariants ? (
             <Link
-              to={`/product/${product.id}`}
+              to={`/product/${encodeURIComponent(product.slug || product.id)}`}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-pink-600 text-white hover:bg-pink-700 transition"
               aria-label="Select options"
               onClick={(e) => e.stopPropagation()}

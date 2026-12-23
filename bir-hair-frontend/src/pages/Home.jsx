@@ -941,11 +941,11 @@ export default function Home() {
               ))}
             </div>
             <div className="cat-tags">
-              <Link to={rawIndianCategory ? `/shop?category=${encodeURIComponent(rawIndianCategory.id)}` : '/shop'} className="cat-tag">Raw Indian Texture</Link>
+              <Link to={rawIndianCategory ? `/category/${encodeURIComponent(rawIndianCategory.slug)}` : '/shop'} className="cat-tag">Raw Indian Texture</Link>
               {textureNames.filter((name) => /^(straight|wavy|curly)$/i.test(name)).map((name) => (
                 <Link to={`/shop?texture=${encodeURIComponent(name)}`} key={name} className="cat-tag">{name}</Link>
               ))}
-              <Link to={blondeCategory ? `/shop?category=${encodeURIComponent(blondeCategory.id)}` : '/shop'} className="cat-tag">Blonde</Link>
+              <Link to={blondeCategory ? `/category/${encodeURIComponent(blondeCategory.slug)}` : '/shop'} className="cat-tag">Blonde</Link>
             </div>
           </div>
         </Reveal>
@@ -1139,7 +1139,7 @@ export default function Home() {
                 </div>
 
                 <Link
-                  to={`/product/${dealOfDay.id}`}
+                  to={`/product/${encodeURIComponent(dealOfDay.slug || dealOfDay.id)}`}
                   className="btn btn-gold mx-6 mt-5 block text-center"
                 >
                   Shop Now

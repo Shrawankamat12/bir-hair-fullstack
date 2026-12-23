@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function NotFound() {
   return (
+    <>
+    <SEO title="Page Not Found | B.I.R Hair" description="The requested page could not be found." noindex />
     <div className="notfound-wrap">
       <div className="empty-state-icon" style={{ width: 72, height: 72, marginBottom: 22 }}>
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -16,5 +19,6 @@ export default function NotFound() {
         <Link to="/shop" className="btn btn-outline on-light">Browse Shop</Link>
       </div>
     </div>
+    </>
   );
 }

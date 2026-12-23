@@ -8,7 +8,7 @@ import { HeroSlideShell, HeroHeading, HeroCta, SafeImg } from './HeroShared';
  * Centre video: starts by itself (muted, looping) as soon as the slide is on
  * screen — no click needed. Browsers only allow autoplay when muted, so a sound
  * button lets the visitor turn the audio on. The player exists only while the slide
- * is active. Supports a hosted MP4/WebM link, YouTube and Vimeo. A cover image is
+ * is active. Supports hosted video, YouTube, Vimeo, Instagram and Facebook. A cover image is
  * optional and only shown if the admin set one.
  */
 function AutoVideo({ media, poster, active, onMediaActive, className = '' }) {
@@ -60,19 +60,29 @@ function AutoVideo({ media, poster, active, onMediaActive, className = '' }) {
         />
       );
     } else {
-      const id = embed.embedUrl.split('/').pop();
-      const src =
-        embed.type === 'youtube'
-          ? `${embed.embedUrl}?autoplay=1&mute=1&loop=1&playlist=${id}&playsinline=1&rel=0`
-          : `${embed.embedUrl}?autoplay=1&muted=1&loop=1`;
+      const srcUrl = new URL(embed.embedUrl);
+      if (embed.type === 'youtube') {
+        const id = srcUrl.pathname.split('/').pop();
+        srcUrl.searchParams.set('autoplay', '1');
+        srcUrl.searchParams.set('mute', '1');
+        srcUrl.searchParams.set('loop', '1');
+        srcUrl.searchParams.set('playlist', id);
+        srcUrl.searchParams.set('playsinline', '1');
+        srcUrl.searchParams.set('rel', '0');
+      } else if (embed.type === 'vimeo' || embed.type === 'facebook') {
+        srcUrl.searchParams.set('autoplay', '1');
+        srcUrl.searchParams.set('muted', '1');
+      }
       player = (
         <iframe
           className="absolute inset-0 h-full w-full border-0 bg-black"
-          src={src}
+          src={srcUrl.href}
           title={label}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
+          loading="lazy"
+          onError={() => setFailed(true)}
         />
       );
     }
@@ -100,10 +110,21 @@ function AutoVideo({ media, poster, active, onMediaActive, className = '' }) {
         </button>
       )}
 
+      {embed && ['instagram', 'facebook'].includes(embed.type) && (
+        <a
+          href={embed.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-3 left-3 z-10 rounded-full bg-black/60 px-3 py-2 text-xs font-semibold text-white underline"
+        >
+          Open on {embed.type === 'instagram' ? 'Instagram' : 'Facebook'}
+        </a>
+      )}
       {failed && (
-        <p role="status" className="absolute inset-x-4 bottom-4 rounded-lg bg-black/60 px-3 py-2 text-center text-xs font-medium text-white">
+        <div role="status" className="absolute inset-x-4 bottom-4 rounded-lg bg-black/70 px-3 py-2 text-center text-xs font-medium text-white">
           This video is currently unavailable.
-        </p>
+          {embed?.sourceUrl && <a className="ml-1 underline" href={embed.sourceUrl} target="_blank" rel="noopener noreferrer">Open video</a>}
+        </div>
       )}
     </div>
   );

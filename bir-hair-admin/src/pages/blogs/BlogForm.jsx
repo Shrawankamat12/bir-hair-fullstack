@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import blogApi from '../../api/blog.api.js';
+import blogCategoryApi from '../../api/blogCategory.api.js';
 import { PageHeader, Card, Button, FormField, Input, Textarea, Select, Switch, TagInput } from '../../components/ui/index.js';
 import { SingleImageUpload } from '../../components/ui/ImageUpload.jsx';
 import { PageLoader, useToast } from '../../components/ui/Feedback.jsx';
 import { slugify } from '../../lib/format.js';
 
-const CATEGORY_OPTIONS = ['Hair Care', 'Education', 'Styling Tips', 'News', 'Customer Stories'];
-
 const empty = {
-  title: '', slug: '', category: 'Hair Care', tags: [], excerpt: '', content: '', externalUrl: '',
-  image: '', seoTitle: '', seoDescription: '', isPublished: true,
+  title: '', slug: '', category: '', tags: [], excerpt: '', content: '', externalUrl: '',
+  image: '', seoTitle: '', seoDescription: '', seoKeywords: '',
+  seoShareImage: '', seoCanonicalUrl: '', seoNoIndex: false, isPublished: true,
 };
 
 export default function BlogForm() {
@@ -23,6 +23,13 @@ export default function BlogForm() {
   const [saving, setSaving] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [errors, setErrors] = useState({});
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    blogCategoryApi.getAll()
+      .then((data) => setCategories((Array.isArray(data) ? data : data?.items || []).filter((category) => category.status !== false)))
+      .catch((err) => toast.error(err?.response?.data?.message || 'Could not load blog categories.'));
+  }, []);
 
   useEffect(() => {
     if (isEdit) blogApi.getOne(id).then((data) => { setValues({ ...empty, ...data }); setLoading(false); }).catch(() => setLoading(false));
@@ -70,7 +77,11 @@ export default function BlogForm() {
               </FormField>
               <FormField label="Category" className="col-span-2 sm:col-span-1">
                 <Select value={values.category} onChange={(e) => set('category', e.target.value)}>
-                  {CATEGORY_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">Select a category</option>
+                  {values.category && !categories.some((category) => category.name === values.category) && (
+                    <option value={values.category}>{values.category} (legacy)</option>
+                  )}
+                  {categories.map((category) => <option key={category._id || category.id} value={category.name}>{category.name}</option>)}
                 </Select>
               </FormField>
               <FormField label="Tags" className="col-span-2">
@@ -91,6 +102,16 @@ export default function BlogForm() {
             <div className="grid grid-cols-2 gap-4">
               <FormField label="SEO Title" className="col-span-2"><Input value={values.seoTitle} onChange={(e) => set('seoTitle', e.target.value)} /></FormField>
               <FormField label="SEO Description" className="col-span-2"><Textarea rows={3} value={values.seoDescription} onChange={(e) => set('seoDescription', e.target.value)} /></FormField>
+              <FormField label="SEO Keywords" className="col-span-2" hint="Comma-separated"><Input value={values.seoKeywords} onChange={(e) => set('seoKeywords', e.target.value)} /></FormField>
+              <FormField label="Canonical URL (optional)" className="col-span-2">
+                <Input type="url" value={values.seoCanonicalUrl} onChange={(e) => set('seoCanonicalUrl', e.target.value)} placeholder="https://birhairfactory.com/journal/article-slug" />
+              </FormField>
+              <FormField label="Social sharing image" className="col-span-2">
+                <SingleImageUpload value={values.seoShareImage} onChange={(v) => set('seoShareImage', v)} label="Sharing image" aspect="aspect-[16/9]" />
+              </FormField>
+              <div className="col-span-2">
+                <Switch checked={values.seoNoIndex} onChange={(v) => set('seoNoIndex', v)} label="Noindex this article" />
+              </div>
             </div>
           </Card>
         </div>

@@ -54,12 +54,12 @@ export default function QuickView({ product, onClose }) {
 
                 <div className="qv-actions">
                   {product.hasVariants ? (
-                    <Link to={`/product/${product.id}`} className="btn btn-gold" onClick={onClose}>Choose options</Link>
+                    <Link to={`/product/${encodeURIComponent(product.slug || product.id)}`} className="btn btn-gold" onClick={onClose}>Choose options</Link>
                   ) : (
                     <button className="btn btn-gold" onClick={() => { addToCart(product, qty); onClose(); }}>Add to Cart</button>
                   )}
                   <button className={`pdp-wish-btn ${isWishlisted(product.id) ? 'active' : ''}`} onClick={() => toggleWishlist(product)} aria-label="Wishlist"><FiHeart /></button>
-                  <Link to={`/product/${product.id}`} className="btn btn-outline on-light" onClick={onClose}>Full Details</Link>
+                  <Link to={`/product/${encodeURIComponent(product.slug || product.id)}`} className="btn btn-outline on-light" onClick={onClose}>Full Details</Link>
                 </div>
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--stone)', marginTop: 4 }}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiX, FiPlay, FiHeart, FiShield, FiTruck as FiTruckIcon } from 'react-icons/fi';
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import PhotoBlock from '../components/PhotoBlock';
 import ImageZoom from '../components/ImageZoom';
 import StarRating from '../components/StarRating';
@@ -22,6 +22,8 @@ import { reviewsApi } from '../lib/resources';
 import { useStore } from '../context/StoreContext';
 import { useCompare } from '../context/CompareContext';
 import { createWhatsAppLink, createWhatsAppShareLink, getWhatsAppDestination } from '../lib/whatsapp';
+import SEO, { SITE_URL } from '../components/SEO';
+import NotFound from './NotFound';
 
 const DEFAULT_LENGTHS = [14, 18, 22, 26, 30];
 const DEFAULT_COLORS = ['Natural Black', '#1B Natural Black', 'Ombre', 'Custom'];
@@ -105,7 +107,7 @@ export default function ProductDetail() {
     );
   }
 
-  if (!product) return <Navigate to="/404" replace />;
+  if (!product) return <NotFound />;
 
   const related = sameCategory.filter((p) => p.id !== product.id).slice(0, 4);
   const similar = tagMatches.filter((p) => p.id !== product.id && !related.find((r) => r.id === p.id)).slice(0, 4);
@@ -133,6 +135,37 @@ export default function ProductDetail() {
   const effectivePrice = selectedVariant?.price ?? product.price;
   const effectiveStock = selectedVariant ? selectedVariant.stock : product.stock;
   const effectiveSku = selectedVariant?.sku || product.sku;
+  const canonicalProductUrl = `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}/product/${encodeURIComponent(product.slug || product.id)}`;
+  const productDescription = product.seoDescription || product.description ||
+    `Product details, pricing, stock and shipping information for ${product.name} from B.I.R Hair India Factory.`;
+  const numericPrice = Number(effectivePrice);
+  const numericStock = Number(effectiveStock);
+  const productSchema = {
+    '@type': 'Product',
+    name: product.name,
+    image: galleryImages.length ? galleryImages : [resolveImageUrl(product.image)].filter(Boolean),
+    description: productDescription,
+    sku: effectiveSku,
+    brand: { '@type': 'Brand', name: 'B.I.R Hair' },
+    offers: Number.isFinite(numericPrice) ? {
+      '@type': 'Offer',
+      url: canonicalProductUrl,
+      priceCurrency: 'INR',
+      price: numericPrice.toFixed(2),
+      ...(Number.isFinite(numericStock) && {
+        availability: numericStock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      }),
+      itemCondition: 'https://schema.org/NewCondition',
+    } : undefined,
+  };
+  const productBreadcrumbSchema = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}/` },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${(settings.seoCanonicalBase || SITE_URL).replace(/\/+$/, '')}/shop` },
+      { '@type': 'ListItem', position: 3, name: product.name, item: canonicalProductUrl },
+    ],
+  };
 
   async function submitReview(e) {
     e.preventDefault();
@@ -155,6 +188,18 @@ export default function ProductDetail() {
 
   return (
     <>
+      <SEO
+        title={product.seoTitle || `${product.name} | B.I.R Hair`}
+        description={productDescription}
+        image={product.seoShareImage || resolveImageUrl(product.image)}
+        imageAlt={product.name}
+        canonical={product.seoCanonicalUrl || canonicalProductUrl}
+        keywords={product.seoKeywords}
+        noindex={settings.seoNoIndex === true || product.seoNoIndex}
+        ogType="product"
+        siteUrl={settings.seoCanonicalBase}
+        structuredData={[productSchema, productBreadcrumbSchema]}
+      />
       <PageHeader crumbs={[{ label: 'Shop', to: '/shop' }, { label: product.name }]} title={product.name} lede={`SKU ${effectiveSku} · ${product.hairType || ''} · ${product.texture || ''}`} />
 
       <div className="section pdp-section">
@@ -174,13 +219,24 @@ export default function ProductDetail() {
                   />
                 ) : (
                   <iframe
-                    src={`${videoEmbed.embedUrl}?autoplay=1`}
+                    src={(() => {
+                      const url = new URL(videoEmbed.embedUrl);
+                      if (videoEmbed.type !== 'instagram') url.searchParams.set('autoplay', '1');
+                      return url.href;
+                    })()}
                     title={`${product.name} video`}
                     className="pdp-video"
                     style={{ border: 0 }}
                     allow="autoplay; encrypted-media; picture-in-picture"
                     allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
                   />
+                )}
+                {['instagram', 'facebook'].includes(videoEmbed.type) && (
+                  <a href={videoEmbed.sourceUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 left-3 rounded bg-black/70 px-3 py-2 text-sm text-white underline">
+                    Open video on {videoEmbed.type === 'instagram' ? 'Instagram' : 'Facebook'}
+                  </a>
                 )}
                 <button className="pdp-video-close" onClick={() => setShowVideo(false)} aria-label="Back to photos"><FiX /> Photos</button>
               </div>

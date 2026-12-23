@@ -58,6 +58,12 @@ export function normalizeProduct(p) {
     careInstructions: p.careInstructions,
     shippingInfo: p.shippingInfo,
     returnPolicy: p.returnPolicy,
+    seoTitle: p.seoTitle,
+    seoDescription: p.seoDescription,
+    seoKeywords: p.seoKeywords,
+    seoShareImage: p.seoShareImage,
+    seoCanonicalUrl: p.seoCanonicalUrl,
+    seoNoIndex: p.seoNoIndex === true,
     image: p.images?.[0] || p.gallery?.[0]?.url,
     images: p.images?.length ? p.images : (p.gallery || []).map((g) => (typeof g === 'string' ? g : g.url)).filter(Boolean),
     gallery: p.gallery || [],
@@ -91,6 +97,13 @@ export function normalizeCategory(c) {
     image: c.image,
     img: c.image, // kept for any older code still reading `img`
     featured: !!c.featured,
+    description: c.description,
+    seoTitle: c.seoTitle,
+    seoDescription: c.seoDescription,
+    seoKeywords: c.seoKeywords,
+    seoShareImage: c.seoShareImage,
+    seoCanonicalUrl: c.seoCanonicalUrl,
+    seoNoIndex: c.seoNoIndex === true,
   };
 }
 
@@ -132,8 +145,16 @@ export function normalizeBlog(b) {
     excerpt: b.excerpt,
     content: b.content,
     externalUrl: b.externalUrl,
+    externalUrl: b.externalUrl,
     date: b.publishedAt ? new Date(b.publishedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '',
+    publishedAt: b.publishedAt,
     img: b.image,
+    seoTitle: b.seoTitle,
+    seoDescription: b.seoDescription,
+    seoKeywords: b.seoKeywords,
+    seoShareImage: b.seoShareImage,
+    seoCanonicalUrl: b.seoCanonicalUrl,
+    seoNoIndex: b.seoNoIndex === true,
   };
 }
 

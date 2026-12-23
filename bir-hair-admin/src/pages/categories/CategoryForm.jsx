@@ -10,6 +10,7 @@ const empty = {
   name: '', slug: '', parentId: '', description: '', image: '', banner: '', icon: '',
   sortOrder: 0, featured: false, status: true,
   seoTitle: '', seoDescription: '', seoKeywords: '',
+  seoShareImage: '', seoCanonicalUrl: '', seoNoIndex: false,
 };
 
 export default function CategoryForm() {
@@ -111,6 +112,15 @@ export default function CategoryForm() {
               <FormField label="SEO Keywords" className="col-span-2" hint="Comma-separated">
                 <Input value={values.seoKeywords} onChange={(e) => set('seoKeywords', e.target.value)} />
               </FormField>
+              <FormField label="Canonical URL (optional)" className="col-span-2">
+                <Input type="url" value={values.seoCanonicalUrl} onChange={(e) => set('seoCanonicalUrl', e.target.value)} placeholder="https://birhairfactory.com/category/virgin-hair" />
+              </FormField>
+              <FormField label="Social sharing image" className="col-span-2">
+                <SingleImageUpload value={values.seoShareImage} onChange={(v) => set('seoShareImage', v)} label="Sharing image" />
+              </FormField>
+              <div className="col-span-2">
+                <Switch checked={values.seoNoIndex} onChange={(v) => set('seoNoIndex', v)} label="Noindex this category" />
+              </div>
             </div>
           </Card>
         </div>
